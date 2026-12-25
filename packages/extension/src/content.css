@@ -1,0 +1,25 @@
+.tsumugi-hint,
+.tsumugi-reappear {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: rgba(70, 70, 70, 0.22);
+  text-underline-offset: 3px;
+}
+
+.tsumugi-reappear {
+  background: rgba(176, 156, 84, 0.09);
+  border-radius: 2px;
+}
+
+#tsumugi-popover {
+  position: absolute;
+  z-index: 2147483646;
+  max-width: 260px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(28, 28, 28, 0.92);
+  color: #f4f1ea;
+  font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+}

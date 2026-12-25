@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "tsumugi",
+  "version": "0.1.0",
+  "description": "読む体験を保ったまま、詰まった瞬間だけ英語を支える拡張",
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:17321/*"],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "tsumugi",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "translate-selection": {
+      "suggested_key": {
+        "default": "Alt+T",
+        "mac": "Alt+T"
+      },
+      "description": "選択範囲を控えめに翻訳する"
+    }
+  }
+}

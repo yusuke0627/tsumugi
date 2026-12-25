@@ -1,0 +1,220 @@
+import { extractArticleFromDocument, surroundingContext } from "@tsumugi/core";
+import type { SubtleHint } from "@tsumugi/core";
+import type { RuntimeRequest } from "./protocol.js";
+
+const HINT_CLASS = "tsumugi-hint";
+const REAPPEAR_CLASS = "tsumugi-reappear";
+const POPOVER_ID = "tsumugi-popover";
+
+const startedAt = Date.now();
+let pageText = "";
+
+void boot();
+
+async function boot(): Promise<void> {
+  if (!document.body) return;
+  pageText = collectReadableText();
+  await persistArticle();
+  await applyHints();
+  bindInteractions();
+  window.addEventListener("pagehide", () => {
+    void persistArticle();
+  });
+}
+
+function collectReadableText(): string {
+  const root =
+    document.querySelector("article") ??
+    document.querySelector("main") ??
+    document.body;
+  return (root?.innerText ?? document.body.innerText ?? "").trim();
+}
+
+async function persistArticle(): Promise<void> {
+  const article = extractArticleFromDocument({
+    url: location.href,
+    title: document.title,
+    bodyText: pageText || collectReadableText(),
+  });
+  if (article.body.length < 80) return;
+  await send({
+    type: "save-article",
+    payload: {
+      url: article.url,
+      title: article.title,
+      body: article.body.slice(0, 80_000),
+      dwellMs: Date.now() - startedAt,
+    },
+  });
+}
+
+async function applyHints(): Promise<void> {
+  const text = pageText || collectReadableText();
+  if (!text) return;
+  const result = await send<{ hints: SubtleHint[] }>({
+    type: "page-hints",
+    payload: { url: location.href, text },
+  });
+  if (!result?.hints?.length) return;
+  paintHints(result.hints);
+}
+
+function paintHints(hints: SubtleHint[]): void {
+  const unique = new Map<string, SubtleHint>();
+  for (const hint of hints) unique.set(hint.lemma, hint);
+
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const nodes: Text[] = [];
+  while (walker.nextNode()) {
+    const node = walker.currentNode as Text;
+    if (!node.nodeValue || !node.parentElement) continue;
+    if (node.parentElement.closest(`#${POPOVER_ID}, script, style, textarea, input`)) continue;
+    if (node.parentElement.closest(`.${HINT_CLASS}`)) continue;
+    nodes.push(node);
+  }
+
+  for (const node of nodes) {
+    wrapHintsInTextNode(node, unique);
+  }
+}
+
+function wrapHintsInTextNode(node: Text, hints: Map<string, SubtleHint>): void {
+  const value = node.nodeValue ?? "";
+  const matches: Array<{ start: number; end: number; hint: SubtleHint }> = [];
+  for (const hint of hints.values()) {
+    const re = new RegExp(`\\b${escapeRegExp(hint.lemma)}\\b`, "gi");
+    for (const match of value.matchAll(re)) {
+      if (match.index === undefined) continue;
+      matches.push({ start: match.index, end: match.index + match[0].length, hint });
+    }
+  }
+  if (matches.length === 0) return;
+  matches.sort((a, b) => a.start - b.start);
+
+  const frag = document.createDocumentFragment();
+  let cursor = 0;
+  for (const match of matches) {
+    if (match.start < cursor) continue;
+    if (match.start > cursor) frag.append(value.slice(cursor, match.start));
+    const span = document.createElement("span");
+    span.className = match.hint.kind === "reappearance" ? `${HINT_CLASS} ${REAPPEAR_CLASS}` : HINT_CLASS;
+    span.dataset.tsumugiLemma = match.hint.lemma;
+    span.textContent = value.slice(match.start, match.end);
+    frag.append(span);
+    cursor = match.end;
+  }
+  if (cursor < value.length) frag.append(value.slice(cursor));
+  node.parentNode?.replaceChild(frag, node);
+}
+
+function bindInteractions(): void {
+  document.addEventListener("mouseup", () => {
+    window.setTimeout(() => {
+      const selected = window.getSelection()?.toString().trim() ?? "";
+      if (selected.length >= 2 && selected.length <= 80) {
+        void translateAndShow(selected);
+      }
+    }, 10);
+  });
+
+  document.addEventListener("mouseover", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const hint = target.closest(`.${HINT_CLASS}`);
+    if (!(hint instanceof HTMLElement)) return;
+    window.setTimeout(() => {
+      if (!hint.matches(":hover")) return;
+      void translateAndShow(hint.textContent ?? "", hint);
+    }, 550);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") hidePopover();
+  });
+
+  document.addEventListener("mousedown", (event) => {
+    const popover = document.getElementById(POPOVER_ID);
+    if (popover && event.target instanceof Node && !popover.contains(event.target)) {
+      hidePopover();
+    }
+  });
+
+  chrome.runtime.onMessage.addListener((message: { type?: string }) => {
+    if (message.type === "translate-selection") {
+      const selected = window.getSelection()?.toString().trim() ?? "";
+      if (selected) void translateAndShow(selected);
+    }
+  });
+}
+
+async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promise<void> {
+  const text = sourceText.trim();
+  if (!text) return;
+  const translated = await send<{ text: string; sourceLang: "en" | "ja"; targetLang: "en" | "ja" }>({
+    type: "translate",
+    payload: { text },
+  });
+  if (!translated) return;
+
+  const index = pageText.toLowerCase().indexOf(text.toLowerCase());
+  const context =
+    index >= 0
+      ? surroundingContext(pageText, index, index + text.length)
+      : { before: "", after: "" };
+
+  showPopover(translated.text, anchor);
+  await send({
+    type: "save-translation",
+    payload: {
+      url: location.href,
+      sourceText: text,
+      translatedText: translated.text,
+      sourceLang: translated.sourceLang,
+      targetLang: translated.targetLang,
+      contextBefore: context.before,
+      contextAfter: context.after,
+    },
+  });
+}
+
+function showPopover(text: string, anchor?: HTMLElement): void {
+  hidePopover();
+  const popover = document.createElement("div");
+  popover.id = POPOVER_ID;
+  popover.textContent = text;
+  document.body.append(popover);
+
+  const rect = anchor?.getBoundingClientRect() ?? selectionRect();
+  const top = window.scrollY + rect.bottom + 8;
+  const left = Math.min(window.scrollX + rect.left, window.scrollX + window.innerWidth - 280);
+  popover.style.top = `${top}px`;
+  popover.style.left = `${Math.max(8, left)}px`;
+}
+
+function selectionRect(): DOMRect {
+  const selection = window.getSelection();
+  if (selection && selection.rangeCount > 0) {
+    return selection.getRangeAt(0).getBoundingClientRect();
+  }
+  return new DOMRect(24, 24, 0, 0);
+}
+
+function hidePopover(): void {
+  document.getElementById(POPOVER_ID)?.remove();
+}
+
+async function send<T>(message: RuntimeRequest): Promise<T | undefined> {
+  try {
+    const response = (await chrome.runtime.sendMessage(message)) as
+      | { ok: true; payload: T }
+      | { ok: false; error: string };
+    if (!response?.ok) return undefined;
+    return response.payload;
+  } catch {
+    return undefined;
+  }
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

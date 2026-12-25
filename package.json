@@ -1,0 +1,30 @@
+{
+  "name": "tsumugi",
+  "private": true,
+  "version": "0.1.0",
+  "description": "読む体験と学習する体験の切り替えコストをゼロにする英語学習ブラウザ基盤",
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/server",
+    "packages/extension"
+  ],
+  "scripts": {
+    "build": "npm run build -w @tsumugi/core && npm run build -w @tsumugi/server && npm run build -w @tsumugi/extension",
+    "typecheck": "npm run typecheck -w @tsumugi/core && npm run typecheck -w @tsumugi/server && npm run typecheck -w @tsumugi/extension",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev:server": "npm run dev -w @tsumugi/server"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.287",
+    "@types/node": "^22.13.0",
+    "esbuild": "^0.25.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}

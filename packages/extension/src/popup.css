@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light;
+}
+
+body {
+  margin: 0;
+  width: 280px;
+  padding: 14px;
+  font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  color: #24211c;
+  background: #f7f4ee;
+}
+
+h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+h2 {
+  margin: 14px 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6a645b;
+}
+
+#status {
+  margin: 6px 0 0;
+  color: #6a645b;
+}
+
+#status.ok {
+  color: #2f6b4f;
+}
+
+#status.ng {
+  color: #8a3d32;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+li {
+  padding: 7px 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.term {
+  font-weight: 600;
+}
+
+.meta {
+  color: #7a746b;
+  font-size: 11px;
+}

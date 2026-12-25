@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.sqlite
+*.sqlite-journal
+.DS_Store
+.env
+.env.*
+*.tsbuildinfo
+packages/extension/dist/
