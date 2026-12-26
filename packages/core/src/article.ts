@@ -9,6 +9,22 @@ const ENTITY_MAP: Record<string, string> = {
   nbsp: " ",
 };
 
+export const READABLE_SELECTORS = [
+  "article",
+  "[role='main']",
+  "main",
+  "#mw-content-text",
+  "#content",
+  ".post-content",
+  ".article-body",
+  ".entry-content",
+] as const;
+
+export const CHROME_SELECTOR =
+  "nav, header, footer, aside, [role='navigation'], [role='banner'], [role='contentinfo'], [role='complementary'], form, iframe, noscript, #mw-navigation, #mw-panel, .sidebar, .navbox, .mw-editsection";
+
+const CHROME_TAGS = ["nav", "header", "footer", "aside", "form", "iframe", "noscript", "svg", "script", "style"];
+
 export function decodeHtmlEntities(input: string): string {
   return input.replace(/&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g, (full, entity: string) => {
     if (entity.startsWith("#x") || entity.startsWith("#X")) {
@@ -40,9 +56,63 @@ export function htmlToText(html: string): string {
   );
 }
 
+export function stripChromeHtml(html: string): string {
+  let cleaned = html;
+  for (const tag of CHROME_TAGS) {
+    const re = new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?<\\/${tag}>`, "gi");
+    cleaned = cleaned.replace(re, " ");
+  }
+  return cleaned
+    .replace(/<[^>]*\b(role)=["'](navigation|banner|contentinfo|complementary)["'][^>]*>[\s\S]*?<\/[^>]+>/gi, " ")
+    .replace(/<[^>]*(id|class)=["'][^"']*(mw-navigation|mw-panel|sidebar|navbox|mw-editsection)[^"']*["'][^>]*>[\s\S]*?<\/[^>]+>/gi, " ");
+}
+
 function firstMatch(html: string, pattern: RegExp): string | undefined {
-  const match = html.match(pattern);
-  return match?.[1];
+  return html.match(pattern)?.[1];
+}
+
+function collectHtmlCandidates(html: string): string[] {
+  const candidates: string[] = [];
+  const patterns = [
+    /<article\b[^>]*>([\s\S]*?)<\/article>/gi,
+    /<[^>]*\brole=["']main["'][^>]*>([\s\S]*?)<\/[^>]+>/gi,
+    /<main\b[^>]*>([\s\S]*?)<\/main>/gi,
+    /<[^>]*\bid=["']mw-content-text["'][^>]*>([\s\S]*?)<\/[^>]+>/gi,
+    /<[^>]*\bid=["']content["'][^>]*>([\s\S]*?)<\/[^>]+>/gi,
+    /<[^>]*\bclass=["'][^"']*(post-content|article-body|entry-content)[^"']*["'][^>]*>([\s\S]*?)<\/[^>]+>/gi,
+  ];
+
+  for (const pattern of patterns) {
+    for (const match of html.matchAll(pattern)) {
+      const chunk = match[2] ?? match[1];
+      if (chunk) candidates.push(chunk);
+    }
+  }
+
+  const body = firstMatch(html, /<body\b[^>]*>([\s\S]*?)<\/body>/i);
+  if (body) candidates.push(body);
+  candidates.push(html);
+  return candidates;
+}
+
+export function scoreReadableText(text: string): number {
+  const words = text.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) ?? [];
+  const paragraphs = text.split(/\n{2,}/).filter((part) => part.trim().length >= 40).length;
+  return text.length + words.length * 4 + paragraphs * 40;
+}
+
+export function pickBestReadableText(candidates: readonly string[]): string {
+  let best = "";
+  let bestScore = -1;
+  for (const candidate of candidates) {
+    const text = htmlToText(stripChromeHtml(candidate));
+    const score = scoreReadableText(text);
+    if (score > bestScore) {
+      best = text;
+      bestScore = score;
+    }
+  }
+  return best;
 }
 
 export function extractArticleFromHtml(html: string, url: string): ExtractedArticle {
@@ -51,14 +121,11 @@ export function extractArticleFromHtml(html: string, url: string): ExtractedArti
     htmlToText(firstMatch(html, /<h1[^>]*>([\s\S]*?)<\/h1>/i) ?? "") ||
     url;
 
-  const articleHtml =
-    firstMatch(html, /<article\b[^>]*>([\s\S]*?)<\/article>/i) ??
-    firstMatch(html, /<main\b[^>]*>([\s\S]*?)<\/main>/i) ??
-    firstMatch(html, /<body\b[^>]*>([\s\S]*?)<\/body>/i) ??
-    html;
-
-  const body = htmlToText(articleHtml);
-  return { url, title, body };
+  return {
+    url,
+    title,
+    body: pickBestReadableText(collectHtmlCandidates(html)),
+  };
 }
 
 export function extractArticleFromDocument(input: {

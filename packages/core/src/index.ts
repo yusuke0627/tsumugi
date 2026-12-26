@@ -30,10 +30,15 @@ export {
 } from "./matching.js";
 
 export {
+  CHROME_SELECTOR,
+  READABLE_SELECTORS,
   decodeHtmlEntities,
   extractArticleFromDocument,
   extractArticleFromHtml,
   htmlToText,
+  pickBestReadableText,
+  scoreReadableText,
+  stripChromeHtml,
 } from "./article.js";
 
 export { exportStudyPack } from "./export.js";

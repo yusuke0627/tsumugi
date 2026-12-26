@@ -23,6 +23,28 @@ describe("extractArticleFromHtml", () => {
     expect(article.body).toContain("Readers stay immersed");
     expect(article.body).not.toContain("Home About");
   });
+
+  it("drops navigation, sidebar, and footer chrome", () => {
+    const html = `
+      <html>
+        <head><title>Long read</title></head>
+        <body>
+          <nav>Home About Login Subscribe</nav>
+          <aside class="sidebar">Related links and popular tags</aside>
+          <div id="mw-content-text">
+            <p>Language acquisition depends on repeated exposure to meaningful vocabulary in context.</p>
+            <p>Readers stay with a passage when the surrounding explanation remains quiet and readable.</p>
+          </div>
+          <footer>Privacy Terms Contact</footer>
+        </body>
+      </html>
+    `;
+    const article = extractArticleFromHtml(html, "https://example.com/long-read");
+    expect(article.body).toContain("Language acquisition depends");
+    expect(article.body).not.toContain("Home About Login");
+    expect(article.body).not.toContain("Related links");
+    expect(article.body).not.toContain("Privacy Terms");
+  });
 });
 
 describe("exportStudyPack", () => {

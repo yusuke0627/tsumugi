@@ -1,4 +1,10 @@
-import { extractArticleFromDocument, surroundingContext } from "@tsumugi/core";
+import {
+  CHROME_SELECTOR,
+  READABLE_SELECTORS,
+  extractArticleFromDocument,
+  scoreReadableText,
+  surroundingContext,
+} from "@tsumugi/core";
 import type { SubtleHint } from "@tsumugi/core";
 import type { RuntimeRequest } from "./protocol.js";
 
@@ -8,12 +14,14 @@ const POPOVER_ID = "tsumugi-popover";
 
 const startedAt = Date.now();
 let pageText = "";
+let readableRoot: HTMLElement | null = null;
 
 void boot();
 
 async function boot(): Promise<void> {
   if (!document.body) return;
-  pageText = collectReadableText();
+  readableRoot = pickReadableRoot();
+  pageText = collectReadableText(readableRoot);
   await persistArticle();
   await applyHints();
   bindInteractions();
@@ -22,12 +30,34 @@ async function boot(): Promise<void> {
   });
 }
 
-function collectReadableText(): string {
-  const root =
-    document.querySelector("article") ??
-    document.querySelector("main") ??
-    document.body;
-  return (root?.innerText ?? document.body.innerText ?? "").trim();
+function pickReadableRoot(): HTMLElement {
+  const candidates = new Set<HTMLElement>();
+  for (const selector of READABLE_SELECTORS) {
+    document.querySelectorAll(selector).forEach((node) => {
+      if (node instanceof HTMLElement) candidates.add(node);
+    });
+  }
+  candidates.add(document.body);
+
+  let best = document.body;
+  let bestScore = -1;
+  for (const candidate of candidates) {
+    const score = scoreReadableText(collectReadableText(candidate));
+    if (score > bestScore) {
+      best = candidate;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+function collectReadableText(root: HTMLElement = readableRoot ?? document.body): string {
+  const clone = root.cloneNode(true);
+  if (!(clone instanceof HTMLElement)) {
+    return (root.innerText ?? "").trim();
+  }
+  clone.querySelectorAll(CHROME_SELECTOR).forEach((node) => node.remove());
+  return (clone.innerText || clone.textContent || "").trim();
 }
 
 async function persistArticle(): Promise<void> {
@@ -63,12 +93,12 @@ function paintHints(hints: SubtleHint[]): void {
   const unique = new Map<string, SubtleHint>();
   for (const hint of hints) unique.set(hint.lemma, hint);
 
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(readableRoot ?? document.body, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
     if (!node.nodeValue || !node.parentElement) continue;
-    if (node.parentElement.closest(`#${POPOVER_ID}, script, style, textarea, input`)) continue;
+    if (node.parentElement.closest(`#${POPOVER_ID}, script, style, textarea, input, ${CHROME_SELECTOR}`)) continue;
     if (node.parentElement.closest(`.${HINT_CLASS}`)) continue;
     nodes.push(node);
   }
