@@ -1,11 +1,10 @@
 import { resolveConfig } from "./config.js";
-import { TsumugiStore } from "./db.js";
-import { createTsumugiServer } from "./http.js";
+import { startServer } from "./listen.js";
 
-const config = resolveConfig();
-const store = new TsumugiStore(config.dbPath);
-const server = createTsumugiServer(store);
+const started = await startServer(resolveConfig());
+if (started.alreadyRunning) {
+  console.log(`tsumugi server already listening on ${started.origin}`);
+  process.exit(0);
+}
 
-server.listen(config.port, config.host, () => {
-  console.log(`tsumugi server listening on http://${config.host}:${config.port}`);
-});
+console.log(`tsumugi server listening on ${started.origin}`);

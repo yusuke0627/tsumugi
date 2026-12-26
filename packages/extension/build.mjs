@@ -36,6 +36,12 @@ await Promise.all([
     outfile: path.join(dist, "popup.js"),
     format: "esm",
   }),
+  build({
+    ...shared,
+    entryPoints: [path.join(root, "src/offscreen.ts")],
+    outfile: path.join(dist, "offscreen.js"),
+    format: "esm",
+  }),
 ]);
 
 await Promise.all([
@@ -43,4 +49,5 @@ await Promise.all([
   cp(path.join(root, "src/popup.html"), path.join(dist, "popup.html")),
   cp(path.join(root, "src/popup.css"), path.join(dist, "popup.css")),
   cp(path.join(root, "src/content.css"), path.join(dist, "content.css")),
+  cp(path.join(root, "src/offscreen.html"), path.join(dist, "offscreen.html")),
 ]);

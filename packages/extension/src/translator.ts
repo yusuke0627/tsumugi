@@ -29,6 +29,8 @@ interface ChromeTranslatorStatic {
   create(options: { sourceLanguage: string; targetLanguage: string }): Promise<ChromeTranslator>;
 }
 
+const translatorCache = new Map<string, Promise<ChromeTranslator>>();
+
 function getChromeTranslator(): ChromeTranslatorStatic | undefined {
   const candidate = (globalThis as { Translator?: ChromeTranslatorStatic }).Translator;
   return candidate;
@@ -38,6 +40,14 @@ function languagePair(request: TranslateRequest): { sourceLang: "en" | "ja"; tar
   const sourceLang = request.sourceLang ?? detectLanguage(request.text);
   const targetLang = request.targetLang ?? (sourceLang === "en" ? "ja" : "en");
   return { sourceLang, targetLang };
+}
+
+function cacheKey(sourceLang: string, targetLang: string): string {
+  return `${sourceLang}:${targetLang}`;
+}
+
+export function resetTranslatorCache(): void {
+  translatorCache.clear();
 }
 
 export class ChromeTranslatorBackend implements TranslatorBackend {
@@ -58,9 +68,20 @@ export class ChromeTranslatorBackend implements TranslatorBackend {
     const api = getChromeTranslator();
     if (!api) throw new Error("Translator API unavailable");
     const { sourceLang, targetLang } = languagePair(request);
-    const translator = await api.create({ sourceLanguage: sourceLang, targetLanguage: targetLang });
-    const text = await translator.translate(request.text);
-    return { text, sourceLang, targetLang, backend: this.name };
+    const key = cacheKey(sourceLang, targetLang);
+    let pending = translatorCache.get(key);
+    if (!pending) {
+      pending = api.create({ sourceLanguage: sourceLang, targetLanguage: targetLang });
+      translatorCache.set(key, pending);
+    }
+    try {
+      const translator = await pending;
+      const text = await translator.translate(request.text);
+      return { text, sourceLang, targetLang, backend: this.name };
+    } catch (error) {
+      translatorCache.delete(key);
+      throw error;
+    }
   }
 }
 
@@ -104,7 +125,25 @@ export async function createTranslator(
   return new LocalDictionaryBackend();
 }
 
-export async function translateText(request: TranslateRequest): Promise<TranslateResult> {
-  const translator = await createTranslator();
-  return translator.translate(request);
+export async function translateWithChrome(request: TranslateRequest): Promise<TranslateResult> {
+  const chrome = new ChromeTranslatorBackend();
+  if (!(await chrome.available())) {
+    throw new Error("Translator API unavailable");
+  }
+  return chrome.translate(request);
+}
+
+export async function translateText(
+  request: TranslateRequest,
+  backends: TranslatorBackend[] = [new ChromeTranslatorBackend(), new LocalDictionaryBackend()],
+): Promise<TranslateResult> {
+  for (const backend of backends) {
+    if (!(await backend.available())) continue;
+    try {
+      return await backend.translate(request);
+    } catch {
+      // Try the next backend when on-device translation cannot start or fails.
+    }
+  }
+  return new LocalDictionaryBackend().translate(request);
 }

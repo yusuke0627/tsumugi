@@ -24,7 +24,8 @@ h2 {
   color: #6a645b;
 }
 
-#status {
+#status,
+#translator {
   margin: 6px 0 0;
   color: #6a645b;
 }

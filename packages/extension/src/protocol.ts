@@ -1,4 +1,7 @@
 export const SERVER_ORIGIN = "http://127.0.0.1:17321";
+export const NATIVE_HOST_NAME = "dev.tsumugi.server";
+
+export type TranslateBackendName = "chrome-translator" | "local-dictionary";
 
 export type RuntimeRequest =
   | { type: "health" }
@@ -17,7 +20,8 @@ export type RuntimeRequest =
     }
   | { type: "page-hints"; payload: { url: string; text: string } }
   | { type: "recent-translations" }
-  | { type: "translate"; payload: { text: string } };
+  | { type: "translate"; payload: { text: string } }
+  | { type: "translator-status" };
 
 export interface HealthResponse {
   ok: boolean;
@@ -30,4 +34,9 @@ export interface RecentTranslationsResponse {
     url: string;
     createdAt: string;
   }>;
+}
+
+export interface TranslatorStatusResponse {
+  backend: TranslateBackendName;
+  ready: boolean;
 }

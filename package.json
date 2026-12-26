@@ -14,7 +14,8 @@
     "typecheck": "npm run typecheck -w @tsumugi/core && npm run typecheck -w @tsumugi/server && npm run typecheck -w @tsumugi/extension",
     "test": "vitest run",
     "test:watch": "vitest",
-    "dev:server": "npm run dev -w @tsumugi/server"
+    "dev:server": "npm run dev -w @tsumugi/server",
+    "setup:local": "node scripts/setup-local.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

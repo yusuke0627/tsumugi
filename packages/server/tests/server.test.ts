@@ -1,8 +1,12 @@
 import http from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { resolveConfig } from "../src/config.ts";
 import { TsumugiStore } from "../src/db.ts";
 import { createTsumugiServer } from "../src/http.ts";
+import { pingHealth, startServer } from "../src/listen.ts";
 
 const servers: http.Server[] = [];
 const stores: TsumugiStore[] = [];
@@ -99,4 +103,32 @@ describe("tsumugi server", () => {
     expect(exported.body.cards).toHaveLength(1);
     expect(exported.body.cards[0]?.translation).toBe("文脈");
   });
+
+  it("treats an already listening tsumugi server as healthy", async () => {
+    const port = await unusedPort();
+    const dbPath = path.join(os.tmpdir(), `tsumugi-listen-${port}.sqlite`);
+    const first = await startServer({ host: "127.0.0.1", port, dbPath });
+    expect(first.alreadyRunning).toBe(false);
+    if (first.server) servers.push(first.server);
+    if (first.store) stores.push(first.store);
+
+    const second = await startServer({ host: "127.0.0.1", port, dbPath });
+    expect(second.alreadyRunning).toBe(true);
+    expect(await pingHealth(first.origin)).toBe(true);
+  });
 });
+
+function unusedPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      server.close((error) => {
+        if (error) reject(error);
+        else if (!address || typeof address === "string") reject(new Error("expected TCP address"));
+        else resolve(address.port);
+      });
+    });
+    server.on("error", reject);
+  });
+}
