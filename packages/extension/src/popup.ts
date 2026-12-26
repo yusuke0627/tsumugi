@@ -1,6 +1,7 @@
-import type { RecentTranslationsResponse } from "./protocol.js";
+import type { RecentTranslationsResponse, TranslatorStatusResponse } from "./protocol.js";
 
 const statusEl = document.getElementById("status");
+const translatorEl = document.getElementById("translator");
 const logsEl = document.getElementById("logs");
 
 void refresh();
@@ -12,8 +13,16 @@ async function refresh(): Promise<void> {
     statusEl.textContent = "ローカルサーバーに接続済み";
     statusEl.className = "ok";
   } else {
-    statusEl.textContent = "サーバー未接続（npm run dev:server）";
+    statusEl.textContent = "サーバー未接続（npm run setup:local）";
     statusEl.className = "ng";
+  }
+
+  const translator = await send<TranslatorStatusResponse>({ type: "translator-status" });
+  if (translatorEl) {
+    translatorEl.textContent =
+      translator?.backend === "chrome-translator"
+        ? "翻訳: オンデバイス"
+        : "翻訳: 内蔵辞書（フォールバック）";
   }
 
   const recent = await send<RecentTranslationsResponse>({ type: "recent-translations" });
