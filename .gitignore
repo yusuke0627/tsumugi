@@ -8,3 +8,5 @@ coverage/
 .env.*
 *.tsbuildinfo
 packages/extension/dist/
+*.crx
+*.pem
