@@ -6,6 +6,7 @@ export type {
   PageHintResponse,
   ReappearanceHit,
   StudyCard,
+  StudyExample,
   StudyPack,
   SubtleHint,
   TextSpan,

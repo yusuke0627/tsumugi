@@ -173,7 +173,7 @@ export class TsumugiStore {
   }
 
   exportPack(): StudyPack {
-    return exportStudyPack(this.listArticles(), this.listTranslations(10_000));
+    return exportStudyPack(this.listArticles(), this.listTranslations(10_000), new Date().toISOString(), this.listVocab());
   }
 
   private upsertVocab(input: {
