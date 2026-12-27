@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchReappearances, selectSubtleHints, type VocabEntry } from "../src/index.ts";
+import { findOccurrences, matchReappearances, selectSubtleHints, surroundingContext, type VocabEntry } from "../src/index.ts";
 
 const lookedUp: VocabEntry = {
   lemma: "context",
@@ -40,5 +40,24 @@ describe("selectSubtleHints", () => {
     expect(hints.length).toBeLessThanOrEqual(8);
     expect(hints.some((hint) => hint.kind === "reappearance" && hint.lemma === "context")).toBe(true);
     expect(hints.filter((hint) => hint.kind === "unlearned").length).toBeLessThanOrEqual(4);
+  });
+});
+
+describe("findOccurrences", () => {
+  it("matches curly apostrophes against a normalized lemma", () => {
+    const hits = findOccurrences("Lifehacker has been the world’s leading guide.", "world's");
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.surface).toBe("world’s");
+  });
+});
+
+describe("surroundingContext", () => {
+  it("does not cut example windows through the middle of a word", () => {
+    const text = "Our team of experts spend hours researching products.";
+    const start = text.indexOf("experts");
+    const context = surroundingContext(text, start, start + "experts".length, 12);
+    expect(context.before.startsWith("eam")).toBe(false);
+    expect(`${context.before} experts ${context.after}`).toContain("team of experts");
+    expect(context.after.includes("searching")).toBe(false);
   });
 });

@@ -12,11 +12,12 @@ const STOPWORDS = new Set([
   "until", "while", "also", "via", "per", "etc",
 ]);
 
-const WORD_RE = /[A-Za-z]+(?:'[A-Za-z]+)?/g;
+const WORD_RE = /[A-Za-z]+(?:['’][A-Za-z]+)?/g;
 
 export function normalizeTerm(input: string): string {
   return input
     .normalize("NFKC")
+    .replace(/[\u2018\u2019\u02BC]/g, "'")
     .trim()
     .replace(/\s+/g, " ")
     .toLowerCase()

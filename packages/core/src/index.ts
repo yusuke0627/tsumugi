@@ -42,4 +42,4 @@ export {
   stripChromeHtml,
 } from "./article.js";
 
-export { exportStudyPack } from "./export.js";
+export { cleanStudyContext, exportStudyPack, joinStudyContext } from "./export.js";
