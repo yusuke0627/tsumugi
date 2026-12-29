@@ -5,6 +5,14 @@ import { fileURLToPath } from "node:url";
 import { pingHealth, resolveConfig, startServer, type StartedServer } from "@tsumugi/server";
 import { shouldBlockRequest } from "./adblock.js";
 import { isAllowedNavigation, resolveAddress } from "./navigate.js";
+import {
+  extractPdfArticle,
+  isPdfUrl,
+  isPdfViewerUrl,
+  pdfSourceFromViewerUrl,
+  readPdfBytes,
+  type PdfArticle,
+} from "./pdf.js";
 import { handleShellMessage, shellServerOrigin } from "./runtime.js";
 import type { RuntimeRequest } from "../../extension/src/protocol.js";
 
@@ -16,6 +24,7 @@ let win: BrowserWindow | undefined;
 let chromeView: WebContentsView | undefined;
 let pageView: WebContentsView | undefined;
 let started: StartedServer | undefined;
+const pdfArticles = new Map<string, PdfArticle>();
 
 async function boot(): Promise<void> {
   started = await startServer(resolveConfig());
@@ -68,7 +77,14 @@ function createWindow(): void {
   const page = pageView.webContents;
   page.setWindowOpenHandler(() => ({ action: "deny" }));
   page.on("will-navigate", (event, url) => {
-    if (!isAllowedNavigation(url) && url !== "about:blank") event.preventDefault();
+    if (!isAllowedNavigation(url) && url !== "about:blank") {
+      event.preventDefault();
+      return;
+    }
+    if (isPdfUrl(url)) {
+      event.preventDefault();
+      void openPdf(url);
+    }
   });
   page.on("did-navigate", () => {
     void publishState();
@@ -77,7 +93,7 @@ function createWindow(): void {
     void publishState();
   });
   page.on("did-finish-load", () => {
-    void injectReader().then(() => publishState());
+    void onPageLoaded();
   });
   page.on("before-input-event", (event, input) => {
     if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "t") {
@@ -99,10 +115,64 @@ function layout(): void {
   pageView.setBounds({ x: 0, y: TOOLBAR_HEIGHT, width, height: Math.max(0, height - TOOLBAR_HEIGHT) });
 }
 
+async function onPageLoaded(): Promise<void> {
+  if (!pageView) return;
+  const url = pageView.webContents.getURL();
+  if (isPdfViewerUrl(url)) {
+    await waitForPdfReady();
+    await injectReader();
+    await publishState();
+    return;
+  }
+  const contentType = await pageView.webContents.executeJavaScript("document.contentType").catch(() => "");
+  if (contentType === "application/pdf" || isPdfUrl(url)) {
+    await openPdf(url);
+    return;
+  }
+  await injectReader();
+  await publishState();
+}
+
+async function openPage(url: string): Promise<void> {
+  if (!pageView) return;
+  if (isPdfUrl(url)) {
+    await openPdf(url);
+    return;
+  }
+  await pageView.webContents.loadURL(url);
+}
+
+async function openPdf(url: string): Promise<void> {
+  if (!pageView) return;
+  const article = await loadPdfArticle(url);
+  pdfArticles.set(url, article);
+  await pageView.webContents.loadFile(path.join(root, "pdf.html"), { query: { src: url } });
+}
+
+async function loadPdfArticle(url: string): Promise<PdfArticle> {
+  const cached = pdfArticles.get(url);
+  if (cached) return cached;
+  const article = await extractPdfArticle(url, await readPdfBytes(url));
+  pdfArticles.set(url, article);
+  return article;
+}
+
+async function waitForPdfReady(): Promise<void> {
+  await waitFor(async () => {
+    const ready = await pageView?.webContents.executeJavaScript("Boolean(window.__tsumugiPdfReady)");
+    return ready === true;
+  });
+}
+
+function currentPageUrl(): string {
+  const url = pageView?.webContents.getURL() ?? "";
+  return pdfSourceFromViewerUrl(url) ?? url;
+}
+
 async function injectReader(): Promise<void> {
   if (!pageView) return;
   const url = pageView.webContents.getURL();
-  if (!isAllowedNavigation(url)) return;
+  if (!isAllowedNavigation(url) && !isPdfViewerUrl(url)) return;
   const already = await pageView.webContents.executeJavaScript("Boolean(window.__tsumugiReader)", true);
   if (already === true) return;
   const css = await readFile(path.join(extensionDist, "content.css"), "utf8");
@@ -116,7 +186,7 @@ async function publishState(): Promise<void> {
   if (!chromeView || !pageView) return;
   const origin = shellServerOrigin();
   chromeView.webContents.send("shell-state", {
-    url: pageView.webContents.getURL(),
+    url: currentPageUrl(),
     title: pageView.webContents.getTitle(),
     canGoBack: pageView.webContents.navigationHistory.canGoBack(),
     canGoForward: pageView.webContents.navigationHistory.canGoForward(),
@@ -127,7 +197,7 @@ async function publishState(): Promise<void> {
 function bindIpc(): void {
   ipcMain.handle("tsumugi-runtime", async (_event, message: RuntimeRequest) => {
     try {
-      const payload = await handleShellMessage(message);
+      const payload = await handleShellMessage(message, currentPageUrl());
       return { ok: true, payload };
     } catch (error) {
       const messageText = error instanceof Error ? error.message : "unknown error";
@@ -138,8 +208,15 @@ function bindIpc(): void {
   ipcMain.handle("shell-navigate", async (_event, input: string) => {
     const url = resolveAddress(String(input ?? ""));
     if (!url || !pageView) return false;
-    await pageView.webContents.loadURL(url);
+    await openPage(url);
     return true;
+  });
+  ipcMain.handle("shell-pdf-document", async () => {
+    const source = pdfSourceFromViewerUrl(pageView?.webContents.getURL() ?? "");
+    if (!source) {
+      return { url: "", title: "PDF", text: "" };
+    }
+    return loadPdfArticle(source);
   });
   ipcMain.handle("shell-back", () => {
     pageView?.webContents.navigationHistory.goBack();
@@ -148,12 +225,18 @@ function bindIpc(): void {
     pageView?.webContents.navigationHistory.goForward();
   });
   ipcMain.handle("shell-reload", () => {
+    const source = pdfSourceFromViewerUrl(pageView?.webContents.getURL() ?? "");
+    if (source) {
+      pdfArticles.delete(source);
+      void openPdf(source);
+      return;
+    }
     pageView?.webContents.reload();
   });
   ipcMain.handle("shell-state", async () => {
     const origin = shellServerOrigin();
     return {
-      url: pageView?.webContents.getURL() ?? "",
+      url: currentPageUrl(),
       title: pageView?.webContents.getTitle() ?? "tsumugi",
       canGoBack: pageView?.webContents.navigationHistory.canGoBack() ?? false,
       canGoForward: pageView?.webContents.navigationHistory.canGoForward() ?? false,
@@ -172,7 +255,7 @@ async function runVerify(): Promise<void> {
   }
 
   try {
-    await pageView.webContents.loadURL(target);
+    await openPage(target);
     await waitFor(async () => {
       const ready = await pageView?.webContents.executeJavaScript(
         "Boolean(window.tsumugiRuntime && window.__tsumugiReader)",
@@ -209,7 +292,7 @@ async function runVerify(): Promise<void> {
     console.log(
       JSON.stringify({
         ok: true,
-        url: pageView.webContents.getURL(),
+        url: currentPageUrl(),
         popover,
         saveButtons,
         ...(adProbe ? { adProbe } : {}),
@@ -218,7 +301,7 @@ async function runVerify(): Promise<void> {
     app.exit(0);
   } catch (error) {
     const messageText = error instanceof Error ? error.message : "verify failed";
-    console.error(JSON.stringify({ ok: false, error: messageText, url: pageView.webContents.getURL() }));
+    console.error(JSON.stringify({ ok: false, error: messageText, url: currentPageUrl() }));
     app.exit(1);
   }
 }
