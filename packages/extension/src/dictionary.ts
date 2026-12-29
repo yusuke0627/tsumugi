@@ -1,4 +1,4 @@
-import { normalizeTerm } from "@tsumugi/core";
+import { normalizeTerm, type LanguageCode } from "@tsumugi/core";
 
 export type Sense = { gloss: string; hints: string[] };
 export type DictionaryEntry = string | Sense[];
@@ -587,7 +587,8 @@ export const JA_EN: Record<string, DictionaryEntry> = Object.fromEntries(
   Object.entries(EN_JA).flatMap(([en, entry]) => glossesOf(entry).map((ja) => [ja, en])),
 );
 
-export function lookupEntry(term: string, sourceLang: "en" | "ja"): DictionaryEntry | undefined {
+export function lookupEntry(term: string, sourceLang: LanguageCode): DictionaryEntry | undefined {
+  if (sourceLang !== "en" && sourceLang !== "ja") return undefined;
   const key = sourceLang === "en" ? normalizeTerm(term) : term.trim();
   if (!key) return undefined;
   return sourceLang === "en" ? EN_JA[key] : JA_EN[key];

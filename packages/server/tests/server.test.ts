@@ -500,6 +500,51 @@ For educators and researchers, reading is a multifaceted cognitive process that 
     expect(exported.body.cards[0]?.lemma).toBe("world's");
   });
 
+  it("persists added language codes and skips English learning on those pages", async () => {
+    const { baseUrl, store } = await startTestServer();
+
+    const article = await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/zh",
+        title: "中文",
+        body: "阅读理解帮助读者跟上原来的句子，并且继续把文章读完。这个世界仍然需要仔细阅读。",
+      }),
+    });
+    expect(article.status).toBe(200);
+    expect(store.listVocab()).toEqual([]);
+
+    const translation = await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/zh",
+        sourceText: "世界",
+        translatedText: "世界",
+        sourceLang: "zh",
+        targetLang: "ja",
+        contextBefore: "这个",
+        contextAfter: "很大",
+      }),
+    });
+    expect(translation.status).toBe(200);
+    expect(translation.body.translation.sourceLang).toBe("zh");
+    expect(translation.body.translation.targetLang).toBe("ja");
+    expect(store.listVocab()).toEqual([]);
+
+    const hints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/zh",
+        text: "阅读理解帮助读者跟上原来的句子，并且继续把文章读完。这个世界仍然需要仔细阅读。",
+      }),
+    });
+    expect(hints.body.hints).toEqual([]);
+    expect(hints.body.reappearances).toEqual([]);
+  });
+
   it("treats an already listening tsumugi server as healthy", async () => {
     const port = await unusedPort();
     const dbPath = path.join(os.tmpdir(), `tsumugi-listen-${port}.sqlite`);

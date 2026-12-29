@@ -1,3 +1,5 @@
+import type { LanguageCode } from "@tsumugi/core";
+
 export const PROMPT_TIMEOUT_MS = 4000;
 export const MAX_GLOSS_CHARS = 40;
 
@@ -30,8 +32,8 @@ export function acceptGloss(term: string, gloss: string | undefined): string | u
 export async function askShortSense(input: {
   term: string;
   sentence: string;
-  sourceLang: "en" | "ja";
-  targetLang: "en" | "ja";
+  sourceLang: LanguageCode;
+  targetLang: LanguageCode;
 }): Promise<string | undefined> {
   const api = (globalThis as { LanguageModel?: LanguageModelStatic }).LanguageModel;
   if (!api) return undefined;

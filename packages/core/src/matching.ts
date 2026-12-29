@@ -154,9 +154,12 @@ export function surroundingContext(text: string, start: number, end: number, rad
   };
 }
 
+const CJK = /[\u3040-\u30ff\u3400-\u9fff]/;
+
 function snapStart(text: string, from: number, limit: number): number {
   if (from <= 0) return 0;
   if (from >= limit) return from;
+  if (CJK.test(text.slice(from, limit))) return from;
   if (/\s/.test(text[from] ?? "") || /\s/.test(text[from - 1] ?? "")) return from;
   const nextSpace = text.slice(from, limit).search(/\s/);
   return nextSpace === -1 ? from : from + nextSpace + 1;
@@ -165,6 +168,7 @@ function snapStart(text: string, from: number, limit: number): number {
 function snapEnd(text: string, from: number, to: number): number {
   if (to >= text.length) return text.length;
   if (to <= from) return to;
+  if (CJK.test(text.slice(from, to))) return to;
   if (/\s/.test(text[to - 1] ?? "") || /\s/.test(text[to] ?? "")) return to;
   const prevSpace = text.slice(from, to).search(/\s\S*$/);
   return prevSpace === -1 ? to : from + prevSpace;

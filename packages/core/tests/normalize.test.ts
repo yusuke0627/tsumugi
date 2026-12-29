@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   alignLemma,
-  detectLanguage,
   isImportantTerm,
   isStopword,
   normalizeTerm,
@@ -54,9 +53,3 @@ describe("importance", () => {
   });
 });
 
-describe("detectLanguage", () => {
-  it("detects Japanese when kana or kanji is present", () => {
-    expect(detectLanguage("文脈")).toBe("ja");
-    expect(detectLanguage("context")).toBe("en");
-  });
-});

@@ -5,7 +5,9 @@ import {
   exportStudyPack,
   isArticlePage,
   alignLemma,
+  dictionarySupports,
   type ArticleRecord,
+  type LanguageCode,
   type StudyPack,
   type TranslationLog,
   type VocabEntry,
@@ -110,8 +112,8 @@ export class TsumugiStore {
     url: string;
     sourceText: string;
     translatedText: string;
-    sourceLang: "en" | "ja";
-    targetLang: "en" | "ja";
+    sourceLang: LanguageCode;
+    targetLang: LanguageCode;
     contextBefore: string;
     contextAfter: string;
     createdAt?: string;
@@ -139,13 +141,15 @@ export class TsumugiStore {
         createdAt,
       );
 
-    this.upsertVocab({
-      lemma,
-      url: input.url,
-      context: [input.contextBefore, input.sourceText, input.contextAfter].filter(Boolean).join(" "),
-      seenAt: createdAt,
-      lookedUp: true,
-    });
+    if (dictionarySupports(input.sourceLang)) {
+      this.upsertVocab({
+        lemma,
+        url: input.url,
+        context: [input.contextBefore, input.sourceText, input.contextAfter].filter(Boolean).join(" "),
+        seenAt: createdAt,
+        lookedUp: true,
+      });
+    }
 
     return this.getTranslation(id)!;
   }
@@ -238,8 +242,8 @@ interface TranslationRow {
   url: string;
   source_text: string;
   translated_text: string;
-  source_lang: "en" | "ja";
-  target_lang: "en" | "ja";
+  source_lang: LanguageCode;
+  target_lang: LanguageCode;
   lemma: string;
   context_before: string;
   context_after: string;

@@ -1,4 +1,4 @@
-import { tokenizeEnglish } from "@tsumugi/core";
+import { tokenizeEnglish, type LanguageCode } from "@tsumugi/core";
 
 const KATAKANA_ONLY = /^[\u30A0-\u30FFー・\s]+$/;
 const HAS_LATIN = /[A-Za-z]/;
@@ -10,7 +10,7 @@ export function translationsMatch(left: string, right: string): boolean {
 export function needsReview(
   sourceText: string,
   translatedText: string,
-  sourceLang: "en" | "ja",
+  sourceLang: LanguageCode,
 ): boolean {
   const source = sourceText.trim();
   const translated = translatedText.trim();

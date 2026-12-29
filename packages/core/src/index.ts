@@ -17,12 +17,23 @@ export type {
 export {
   alignLemma,
   collectCandidateLemmas,
-  detectLanguage,
   isImportantTerm,
   isStopword,
   normalizeTerm,
   tokenizeEnglish,
 } from "./normalize.js";
+
+export {
+  LANGUAGE_CODES,
+  detectLanguage,
+  dictionarySupports,
+  isLanguageCode,
+  pageLanguageOf,
+  resolveSourceLanguage,
+  targetLanguageFor,
+  translationPair,
+  usesEnglishLearning,
+} from "./language.js";
 
 export {
   findOccurrences,
