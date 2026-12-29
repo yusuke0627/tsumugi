@@ -18,7 +18,14 @@ describe("resolveAddress", () => {
   it("rejects script URLs and empty input", () => {
     expect(resolveAddress("")).toBeUndefined();
     expect(resolveAddress("javascript:alert(1)")).toBeUndefined();
+    expect(resolveAddress("view-source:https://en.wikipedia.org/wiki/Reading")).toBe(
+      "view-source:https://en.wikipedia.org/wiki/Reading",
+    );
+    expect(resolveAddress("view-source:javascript:alert(1)")).toBeUndefined();
+    expect(resolveAddress("view-source:view-source:https://example.com")).toBeUndefined();
     expect(isAllowedNavigation("chrome://extensions")).toBe(false);
+    expect(isAllowedNavigation("view-source:https://example.com")).toBe(true);
+    expect(isAllowedNavigation("view-source:javascript:alert(1)")).toBe(false);
     expect(isAllowedNavigation("https://example.com")).toBe(true);
   });
 

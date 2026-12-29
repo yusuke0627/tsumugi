@@ -6,7 +6,13 @@ const ALLOWED_PROTOCOLS = new Set(["http:", "https:", "file:"]);
 export function resolveAddress(input: string): string | undefined {
   const trimmed = input.trim();
   if (!trimmed) return undefined;
-  if (/^(javascript|data|chrome|view-source):/i.test(trimmed)) return undefined;
+  if (/^(javascript|data|chrome):/i.test(trimmed)) return undefined;
+
+  if (/^view-source:/i.test(trimmed)) {
+    const inner = resolveAddress(trimmed.slice("view-source:".length));
+    if (!inner || /^view-source:/i.test(inner)) return undefined;
+    return `view-source:${inner}`;
+  }
 
   if (/^(https?|file):/i.test(trimmed)) {
     return allowedUrl(trimmed);
@@ -28,6 +34,11 @@ export function resolveAddress(input: string): string | undefined {
 }
 
 export function isAllowedNavigation(url: string): boolean {
+  if (url.startsWith("view-source:")) {
+    const inner = url.slice("view-source:".length);
+    if (inner.startsWith("view-source:")) return false;
+    return isAllowedNavigation(inner);
+  }
   try {
     return ALLOWED_PROTOCOLS.has(new URL(url).protocol);
   } catch {
