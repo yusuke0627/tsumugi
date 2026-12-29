@@ -14,3 +14,7 @@ contextBridge.exposeInMainWorld("tsumugiRuntime", {
     },
   },
 });
+
+contextBridge.exposeInMainWorld("tsumugiPdf", {
+  document: () => ipcRenderer.invoke("shell-pdf-document"),
+});

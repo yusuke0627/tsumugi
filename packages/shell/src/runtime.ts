@@ -17,47 +17,48 @@ export function shellServerOrigin(): string {
   return serverOrigin(resolveConfig());
 }
 
-export async function handleShellMessage(message: RuntimeRequest): Promise<unknown> {
-  switch (message.type) {
+export async function handleShellMessage(message: RuntimeRequest, pageUrl?: string): Promise<unknown> {
+  const request = withPageUrl(message, pageUrl);
+  switch (request.type) {
     case "health":
       return serverJson("/health");
     case "save-article":
-      return serverJson("/v1/articles", message.payload);
+      return serverJson("/v1/articles", request.payload);
     case "save-translation":
-      return serverJson("/v1/translations", message.payload);
+      return serverJson("/v1/translations", request.payload);
     case "page-hints":
-      return serverJson("/v1/page-hints", message.payload);
+      return serverJson("/v1/page-hints", request.payload);
     case "recent-translations":
       return serverJson("/v1/translations?limit=8");
     case "translate": {
-      const request = {
-        text: message.payload.text,
-        ...(message.payload.sourceLang !== undefined ? { sourceLang: message.payload.sourceLang } : {}),
-        ...(message.payload.contextBefore !== undefined
-          ? { contextBefore: message.payload.contextBefore }
+      const translateRequest = {
+        text: request.payload.text,
+        ...(request.payload.sourceLang !== undefined ? { sourceLang: request.payload.sourceLang } : {}),
+        ...(request.payload.contextBefore !== undefined
+          ? { contextBefore: request.payload.contextBefore }
           : {}),
-        ...(message.payload.contextAfter !== undefined
-          ? { contextAfter: message.payload.contextAfter }
+        ...(request.payload.contextAfter !== undefined
+          ? { contextAfter: request.payload.contextAfter }
           : {}),
       };
       try {
         const dictionary = new LocalDictionaryBackend();
-        if (!(await dictionary.available(request))) {
-          const pair = languagePair(request);
+        if (!(await dictionary.available(translateRequest))) {
+          const pair = languagePair(translateRequest);
           throw new TranslationUnavailableError(pair.sourceLang, pair.targetLang);
         }
-        const initial = await dictionary.translate(request);
-        return await reviewTranslation(initial, request);
+        const initial = await dictionary.translate(translateRequest);
+        return await reviewTranslation(initial, translateRequest);
       } catch (error) {
         if (error instanceof TranslationUnavailableError) {
           return { failed: true, sourceLang: error.sourceLang, targetLang: error.targetLang };
         }
-        const pair = languagePair(request);
+        const pair = languagePair(translateRequest);
         return { failed: true, sourceLang: pair.sourceLang, targetLang: pair.targetLang };
       }
     }
     case "translator-status":
-      return probeTranslatorStatus(message.payload);
+      return probeTranslatorStatus(request.payload);
     default:
       throw new Error("unsupported message");
   }
@@ -104,6 +105,20 @@ async function serverJson(path: string, body?: unknown): Promise<unknown> {
     throw new Error(`server ${response.status}`);
   }
   return response.json();
+}
+
+function withPageUrl(message: RuntimeRequest, pageUrl?: string): RuntimeRequest {
+  if (!pageUrl) return message;
+  if (message.type === "save-article") {
+    return { type: "save-article", payload: { ...message.payload, url: pageUrl } };
+  }
+  if (message.type === "save-translation") {
+    return { type: "save-translation", payload: { ...message.payload, url: pageUrl } };
+  }
+  if (message.type === "page-hints") {
+    return { type: "page-hints", payload: { ...message.payload, url: pageUrl } };
+  }
+  return message;
 }
 
 export type { TranslateResult };

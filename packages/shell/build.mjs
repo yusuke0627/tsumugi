@@ -23,7 +23,7 @@ await Promise.all([
     sourcemap: true,
     target: "node22",
     alias,
-    external: ["electron"],
+    external: ["electron", "pdfjs-dist", "pdfjs-dist/legacy/build/pdf.mjs"],
     banner: {
       js: "import { createRequire as __tsumugiCreateRequire } from 'node:module'; const require = __tsumugiCreateRequire(import.meta.url);",
     },
@@ -57,10 +57,21 @@ await Promise.all([
     sourcemap: true,
     target: "chrome138",
   }),
+  build({
+    entryPoints: [path.join(root, "src/pdf-viewer.ts")],
+    outfile: path.join(dist, "pdf-viewer.js"),
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    sourcemap: true,
+    target: "chrome138",
+  }),
 ]);
 
 await Promise.all([
   cp(path.join(root, "src/chrome.html"), path.join(dist, "chrome.html")),
   cp(path.join(root, "src/chrome.css"), path.join(dist, "chrome.css")),
   cp(path.join(root, "src/start.html"), path.join(dist, "start.html")),
+  cp(path.join(root, "src/pdf.html"), path.join(dist, "pdf.html")),
+  cp(path.join(root, "src/pdf.css"), path.join(dist, "pdf.css")),
 ]);
