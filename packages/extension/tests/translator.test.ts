@@ -42,7 +42,34 @@ describe("translateText", () => {
 
     const result = await translateText({ text: "comprehension" });
     expect(result.backend).toBe("chrome-translator");
-    expect(result.text).toBe("訳:comprehension");
+    expect(result.text).toBe("理解");
+  });
+
+  it("reviews a dictionary fallback translation for a single English word", async () => {
+    (globalThis as { Translator: unknown }).Translator = {
+      availability: async () => "available",
+      create: async () => ({
+        translate: async () => "リーディング",
+      }),
+    };
+
+    const result = await translateText({
+      text: "leading",
+      contextBefore: "This is a",
+      contextAfter: "guide to the topic.",
+    });
+    expect(result.backend).toBe("chrome-translator");
+    expect(result.text).toBe("主要な");
+  });
+
+  it("reviews a dictionary-only fallback for leading to", async () => {
+    const result = await translateText({
+      text: "leading",
+      contextBefore: "The policy is",
+      contextAfter: "to unrest.",
+    });
+    expect(result.backend).toBe("local-dictionary");
+    expect(result.text).toBe("導く");
   });
 
   it("falls back to the local dictionary when Chrome Translator create fails", async () => {

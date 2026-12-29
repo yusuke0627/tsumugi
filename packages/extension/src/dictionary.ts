@@ -1,4 +1,9 @@
-export const EN_JA: Record<string, string> = {
+import { normalizeTerm } from "@tsumugi/core";
+
+export type Sense = { gloss: string; hints: string[] };
+export type DictionaryEntry = string | Sense[];
+
+export const EN_JA: Record<string, DictionaryEntry> = {
   abandon: "捨てる、放棄する",
   ability: "能力",
   absorb: "吸収する",
@@ -76,6 +81,7 @@ export const EN_JA: Record<string, string> = {
   commodity: "商品",
   communicate: "伝える",
   community: "共同体",
+  comprehension: "理解",
   compatible: "互換の",
   compensate: "補償する",
   compile: "まとめる",
@@ -204,6 +210,7 @@ export const EN_JA: Record<string, string> = {
   exhibit: "展示する",
   expand: "拡大する",
   expert: "専門家",
+  experts: "専門家",
   explicit: "明示的な",
   exploit: "利用する、搾取する",
   export: "輸出する",
@@ -301,6 +308,10 @@ export const EN_JA: Record<string, string> = {
   involve: "関与させる",
   isolate: "孤立させる",
   issue: "問題、発行する",
+  leading: [
+    { gloss: "主要な", hints: ["guide", "role", "author", "cause"] },
+    { gloss: "導く", hints: ["leading to", "into", "the way"] },
+  ],
   item: "項目",
   job: "仕事",
   journal: "雑誌、日誌",
@@ -446,6 +457,14 @@ export const EN_JA: Record<string, string> = {
   require: "必要とする",
   research: "研究",
   reside: "住む",
+  resolution: [
+    { gloss: "決意", hints: ["health", "new year", "make"] },
+    { gloss: "解決", hints: ["conflict", "problem", "dispute"] },
+  ],
+  resolutions: [
+    { gloss: "決意", hints: ["health", "new year", "make"] },
+    { gloss: "解決", hints: ["conflict", "problem", "dispute"] },
+  ],
   resolve: "解決する",
   resource: "資源",
   respond: "応答する",
@@ -559,6 +578,39 @@ export const EN_JA: Record<string, string> = {
   widespread: "広範な",
 };
 
-export const JA_EN: Record<string, string> = Object.fromEntries(
-  Object.entries(EN_JA).map(([en, ja]) => [ja.split("、")[0] ?? ja, en]),
+function glossesOf(entry: DictionaryEntry): string[] {
+  if (typeof entry === "string") return [entry.split("、")[0] ?? entry];
+  return entry.map((sense) => sense.gloss);
+}
+
+export const JA_EN: Record<string, DictionaryEntry> = Object.fromEntries(
+  Object.entries(EN_JA).flatMap(([en, entry]) => glossesOf(entry).map((ja) => [ja, en])),
 );
+
+export function lookupEntry(term: string, sourceLang: "en" | "ja"): DictionaryEntry | undefined {
+  const key = sourceLang === "en" ? normalizeTerm(term) : term.trim();
+  if (!key) return undefined;
+  return sourceLang === "en" ? EN_JA[key] : JA_EN[key];
+}
+
+export function defaultGloss(entry: DictionaryEntry): string {
+  return typeof entry === "string" ? entry : (entry[0]?.gloss ?? "");
+}
+
+export function pickSense(entry: DictionaryEntry, context: string): string | undefined {
+  if (typeof entry === "string") return entry;
+  const haystack = context.toLowerCase();
+  const matched = entry.filter((sense) =>
+    sense.hints.some((hint) => hintMatches(haystack, hint.toLowerCase())),
+  );
+  if (matched.length === 1) return matched[0]?.gloss;
+  return undefined;
+}
+
+function hintMatches(haystack: string, hint: string): boolean {
+  const trimmed = hint.trim();
+  if (!trimmed) return false;
+  if (/\s/.test(trimmed)) return haystack.includes(trimmed);
+  const escaped = trimmed.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`).test(haystack);
+}

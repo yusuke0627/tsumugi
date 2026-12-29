@@ -1,5 +1,10 @@
 import { NATIVE_HOST_NAME, SERVER_ORIGIN, type RuntimeRequest, type TranslateBackendName } from "./protocol.js";
-import { ChromeTranslatorBackend, LocalDictionaryBackend, type TranslateResult } from "./translator.js";
+import {
+  ChromeTranslatorBackend,
+  LocalDictionaryBackend,
+  reviewTranslation,
+  type TranslateResult,
+} from "./translator.js";
 
 const OFFSCREEN_PATH = "offscreen.html";
 let creatingOffscreen: Promise<void> | null = null;
@@ -35,7 +40,17 @@ async function handleMessage(message: RuntimeRequest): Promise<unknown> {
     case "recent-translations":
       return serverJson("/v1/translations?limit=8");
     case "translate": {
-      const result = await translateWithFallback(message.payload.text);
+      const initial = await translateWithFallback(message.payload.text);
+      const request = {
+        text: message.payload.text,
+        ...(message.payload.contextBefore !== undefined
+          ? { contextBefore: message.payload.contextBefore }
+          : {}),
+        ...(message.payload.contextAfter !== undefined
+          ? { contextAfter: message.payload.contextAfter }
+          : {}),
+      };
+      const result = await reviewTranslation(initial, request);
       await chrome.storage.local.set({ lastTranslatorBackend: result.backend });
       return result;
     }

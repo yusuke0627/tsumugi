@@ -1,11 +1,22 @@
-import { detectLanguage, normalizeTerm, tokenizeEnglish } from "@tsumugi/core";
-import { EN_JA, JA_EN } from "./dictionary.js";
+import { detectLanguage, tokenizeEnglish } from "@tsumugi/core";
+import { defaultGloss, JA_EN, lookupEntry, pickSense } from "./dictionary.js";
+import { acceptGloss, askShortSense as defaultAskShortSense } from "./prompt.js";
+import { needsReview, translationsMatch } from "./review.js";
 
 export interface TranslateRequest {
   text: string;
   sourceLang?: "en" | "ja";
   targetLang?: "en" | "ja";
+  contextBefore?: string;
+  contextAfter?: string;
 }
+
+export type AskShortSense = (input: {
+  term: string;
+  sentence: string;
+  sourceLang: "en" | "ja";
+  targetLang: "en" | "ja";
+}) => Promise<string | undefined>;
 
 export interface TranslateResult {
   text: string;
@@ -100,18 +111,24 @@ export class LocalDictionaryBackend implements TranslatorBackend {
 }
 
 function translateEnglish(text: string): string {
-  const whole = EN_JA[normalizeTerm(text)];
-  if (whole) return whole;
+  const whole = lookupEntry(text, "en");
+  if (whole) return defaultGloss(whole);
   const tokens = tokenizeEnglish(text);
   if (tokens.length === 0) return text;
-  return tokens.map((token) => EN_JA[normalizeTerm(token)] ?? token).join(" / ");
+  return tokens
+    .map((token) => {
+      const entry = lookupEntry(token, "en");
+      return entry ? defaultGloss(entry) : token;
+    })
+    .join(" / ");
 }
 
 function translateJapanese(text: string): string {
   const trimmed = text.trim();
-  if (JA_EN[trimmed]) return JA_EN[trimmed];
+  const whole = lookupEntry(trimmed, "ja");
+  if (whole) return defaultGloss(whole);
   for (const [ja, en] of Object.entries(JA_EN)) {
-    if (trimmed.includes(ja)) return en;
+    if (trimmed.includes(ja)) return defaultGloss(en);
   }
   return trimmed;
 }
@@ -140,10 +157,50 @@ export async function translateText(
   for (const backend of backends) {
     if (!(await backend.available())) continue;
     try {
-      return await backend.translate(request);
+      return await reviewTranslation(await backend.translate(request), request);
     } catch {
       // Try the next backend when on-device translation cannot start or fails.
     }
   }
-  return new LocalDictionaryBackend().translate(request);
+  return reviewTranslation(await new LocalDictionaryBackend().translate(request), request);
+}
+
+export async function reviewTranslation(
+  initial: TranslateResult,
+  request: TranslateRequest,
+  askShortSense: AskShortSense = defaultAskShortSense,
+): Promise<TranslateResult> {
+  if (!needsReview(request.text, initial.text, initial.sourceLang)) return initial;
+
+  const sentence = [request.contextBefore, request.text, request.contextAfter]
+    .filter(Boolean)
+    .join(" ");
+  const entry = lookupEntry(request.text, initial.sourceLang);
+  const sense =
+    initial.sourceLang === "ja" ? undefined : entry ? pickSense(entry, sentence) : undefined;
+  if (sense) {
+    if (translationsMatch(initial.text, sense)) return initial;
+    if (typeof entry === "string" && sense.includes("、") && !looksSuspicious(request.text, initial)) {
+      return initial;
+    }
+    return { ...initial, text: sense };
+  }
+
+  const guessed = acceptGloss(
+    request.text,
+    await askShortSense({
+      term: request.text,
+      sentence,
+      sourceLang: initial.sourceLang,
+      targetLang: initial.targetLang,
+    }),
+  );
+  if (!guessed) return initial;
+  return { ...initial, text: guessed };
+}
+
+function looksSuspicious(sourceText: string, initial: TranslateResult): boolean {
+  const translated = initial.text.trim();
+  if (!translated || translationsMatch(sourceText, translated)) return true;
+  return initial.sourceLang === "en" && /^[\u30A0-\u30FFー・\s]+$/.test(translated);
 }

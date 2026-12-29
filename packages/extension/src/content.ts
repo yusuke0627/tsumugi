@@ -2,10 +2,10 @@ import {
   CHROME_SELECTOR,
   READABLE_SELECTORS,
   extractArticleFromDocument,
-  findOccurrences,
   scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
+import { locateLookup } from "./lookup.js";
 import type { SubtleHint } from "@tsumugi/core";
 import type { RuntimeRequest } from "./protocol.js";
 
@@ -181,16 +181,16 @@ function bindInteractions(): void {
 async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promise<void> {
   const text = sourceText.trim();
   if (!text) return;
-  const translated = await send<{ text: string; sourceLang: "en" | "ja"; targetLang: "en" | "ja" }>({
-    type: "translate",
-    payload: { text },
-  });
-  if (!translated) return;
-
-  const span = locateLookup(pageText, text);
+  const span = locateLookup(pageText, text, nearbyText(anchor));
   const context = span
     ? surroundingContext(pageText, span.start, span.end)
     : { before: "", after: "" };
+
+  const translated = await send<{ text: string; sourceLang: "en" | "ja"; targetLang: "en" | "ja" }>({
+    type: "translate",
+    payload: { text, contextBefore: context.before, contextAfter: context.after },
+  });
+  if (!translated) return;
 
   showPopover(translated.text, anchor);
   await send({
@@ -245,18 +245,13 @@ async function send<T>(message: RuntimeRequest): Promise<T | undefined> {
   }
 }
 
-function locateLookup(text: string, selected: string): { start: number; end: number } | undefined {
-  const wholeWord = findOccurrences(text, selected)[0];
-  if (wholeWord) return { start: wholeWord.start, end: wholeWord.end };
-
-  const index = text.toLowerCase().indexOf(selected.toLowerCase());
-  if (index < 0) return undefined;
-
-  let start = index;
-  let end = index + selected.length;
-  while (start > 0 && /[A-Za-z'’]/.test(text[start - 1] ?? "")) start -= 1;
-  while (end < text.length && /[A-Za-z'’]/.test(text[end] ?? "")) end += 1;
-  return { start, end };
+function nearbyText(anchor?: HTMLElement): string {
+  if (anchor) return anchor.parentElement?.textContent ?? anchor.textContent ?? "";
+  const selection = window.getSelection();
+  if (!selection || selection.rangeCount === 0) return "";
+  const node = selection.getRangeAt(0).commonAncestorContainer;
+  const element = node instanceof HTMLElement ? node : node.parentElement;
+  return element?.textContent ?? "";
 }
 
 function escapeRegExp(value: string): string {
