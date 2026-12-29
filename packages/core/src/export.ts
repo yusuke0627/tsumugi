@@ -1,5 +1,5 @@
 import { findOccurrences, surroundingContext } from "./matching.js";
-import { normalizeTerm, tokenizeEnglish } from "./normalize.js";
+import { alignLemma, tokenizeEnglish } from "./normalize.js";
 import type { ArticleRecord, StudyCard, StudyExample, StudyPack, TranslationLog, VocabEntry } from "./types.js";
 
 const MAX_EXAMPLES = 3;
@@ -13,11 +13,11 @@ export function exportStudyPack(
   vocab: readonly VocabEntry[] = [],
 ): StudyPack {
   const articlesByUrl = new Map(articles.map((article) => [article.url, article]));
-  const vocabByLemma = new Map(vocab.map((entry) => [normalizeTerm(entry.lemma), entry]));
+  const vocabByLemma = indexVocabByLemma(vocab);
   const grouped = new Map<string, TranslationLog[]>();
 
   for (const log of translations) {
-    const lemma = normalizeTerm(log.lemma || log.sourceText);
+    const lemma = alignLemma(log.lemma || log.sourceText);
     const bucket = grouped.get(lemma) ?? [];
     bucket.push(log);
     grouped.set(lemma, bucket);
@@ -79,6 +79,28 @@ export function joinStudyContext(before: string, surface: string, after: string)
     joined += glued ? right : ` ${right}`;
   }
   return joined;
+}
+
+function indexVocabByLemma(vocab: readonly VocabEntry[]): Map<string, VocabEntry> {
+  const vocabByLemma = new Map<string, VocabEntry>();
+  for (const entry of vocab) {
+    const lemma = alignLemma(entry.lemma);
+    const existing = vocabByLemma.get(lemma);
+    if (!existing) {
+      vocabByLemma.set(lemma, { ...entry, lemma });
+      continue;
+    }
+    const newer = entry.lastSeenAt >= existing.lastSeenAt ? entry : existing;
+    vocabByLemma.set(lemma, {
+      lemma,
+      encounterCount: existing.encounterCount + entry.encounterCount,
+      lookupCount: existing.lookupCount + entry.lookupCount,
+      lastSeenAt: newer.lastSeenAt,
+      lastUrl: newer.lastUrl,
+      lastContext: newer.lastContext,
+    });
+  }
+  return vocabByLemma;
 }
 
 function contextOf(log: TranslationLog): string {
@@ -172,13 +194,13 @@ function pickBestHit(
   stored: string,
 ): { start: number; end: number } | undefined {
   if (hits.length === 0) return undefined;
-  const storedTokens = new Set(tokenizeEnglish(stored).map((token) => normalizeTerm(token)));
+  const storedTokens = new Set(tokenizeEnglish(stored).map((token) => alignLemma(token)));
   let best = hits[0]!;
   let bestScore = -1;
   for (const hit of hits) {
     const window = text.slice(Math.max(0, hit.start - 80), Math.min(text.length, hit.end + 80));
     const score = tokenizeEnglish(window).reduce(
-      (total, token) => total + (storedTokens.has(normalizeTerm(token)) ? 1 : 0),
+      (total, token) => total + (storedTokens.has(alignLemma(token)) ? 1 : 0),
       0,
     );
     if (score > bestScore) {

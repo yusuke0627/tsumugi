@@ -271,6 +271,139 @@ For educators and researchers, reading is a multifaceted cognitive process that 
     expect(literacy?.body).toContain("Jump to content");
   });
 
+  it("saves experts and expert as one lemma, then hints and exports that lemma", async () => {
+    const { baseUrl, store } = await startTestServer();
+
+    await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/first",
+        title: "First",
+        body: "Our team of experts spend over 5,000 hours researching products for readers.",
+      }),
+    });
+
+    const first = await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/first",
+        sourceText: "experts",
+        translatedText: "専門家",
+        contextBefore: "Our team of",
+        contextAfter: "spend over 5,000 hours researching products for readers.",
+      }),
+    });
+    expect(first.body.translation.lemma).toBe("expert");
+
+    const second = await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/first",
+        sourceText: "expert",
+        translatedText: "専門",
+        contextBefore: "Our team of",
+        contextAfter: "spend over 5,000 hours researching products for readers.",
+      }),
+    });
+    expect(second.body.translation.lemma).toBe("expert");
+    expect(store.listVocab().filter((entry) => entry.lemma === "expert")).toHaveLength(1);
+    expect(store.listVocab().some((entry) => entry.lemma === "experts" && entry.lookupCount > 0)).toBe(false);
+
+    await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/second",
+        title: "Second",
+        body: "Later reading still quotes those experts when the same claim returns.",
+      }),
+    });
+
+    const hints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/second",
+        text: "Later reading still quotes those experts when the same claim returns.",
+      }),
+    });
+    expect(hints.body.reappearances[0]?.lemma).toBe("expert");
+    expect(hints.body.reappearances[0]?.surface).toBe("experts");
+
+    const exported = await json(baseUrl, "/v1/export");
+    expect(exported.body.cards).toHaveLength(1);
+    expect(exported.body.cards[0]?.lemma).toBe("expert");
+  });
+
+  it("saves world’s and world's as one lemma, then hints and exports that lemma", async () => {
+    const { baseUrl, store } = await startTestServer();
+
+    await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/first",
+        title: "First",
+        body: "Lifehacker has been the world’s leading guide to tech and life tips since 2005.",
+      }),
+    });
+
+    const first = await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/first",
+        sourceText: "world’s",
+        translatedText: "世界の",
+        contextBefore: "Lifehacker has been the",
+        contextAfter: "leading guide to tech and life tips since 2005.",
+      }),
+    });
+    expect(first.body.translation.lemma).toBe("world's");
+
+    const second = await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/first",
+        sourceText: "world's",
+        translatedText: "世界の",
+        contextBefore: "Lifehacker has been the",
+        contextAfter: "leading guide to tech and life tips since 2005.",
+      }),
+    });
+    expect(second.body.translation.lemma).toBe("world's");
+    expect(store.listVocab().some((entry) => entry.lemma === "world's")).toBe(true);
+    expect(store.listVocab().some((entry) => entry.lemma === "world’s")).toBe(false);
+
+    await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/second",
+        title: "Second",
+        body: "A later guide still calls itself the world’s leading source for practical tips.",
+      }),
+    });
+
+    const hints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/second",
+        text: "A later guide still calls itself the world’s leading source for practical tips.",
+      }),
+    });
+    expect(hints.body.reappearances[0]?.lemma).toBe("world's");
+
+    const exported = await json(baseUrl, "/v1/export");
+    expect(exported.body.cards).toHaveLength(1);
+    expect(exported.body.cards[0]?.lemma).toBe("world's");
+  });
+
   it("treats an already listening tsumugi server as healthy", async () => {
     const port = await unusedPort();
     const dbPath = path.join(os.tmpdir(), `tsumugi-listen-${port}.sqlite`);

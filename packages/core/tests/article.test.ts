@@ -377,4 +377,87 @@ describe("exportStudyPack", () => {
     );
     expect(pack.cards[0]?.examples[0]?.context).not.toContain("The cheapest way to fly");
   });
+
+  it("groups experts and expert onto one exported card", () => {
+    const pack = exportStudyPack(
+      [],
+      [
+        {
+          id: "t1",
+          url: "https://lifehacker.com/",
+          sourceText: "experts",
+          translatedText: "専門家",
+          sourceLang: "en",
+          targetLang: "ja",
+          lemma: "experts",
+          contextBefore: "Our team of",
+          contextAfter: "spend over 5,000 hours researching.",
+          createdAt: "2026-12-26T03:13:04.977Z",
+        },
+        {
+          id: "t2",
+          url: "https://lifehacker.com/",
+          sourceText: "expert",
+          translatedText: "専門",
+          sourceLang: "en",
+          targetLang: "ja",
+          lemma: "expert",
+          contextBefore: "team of",
+          contextAfter: "researchers and writers",
+          createdAt: "2026-12-26T03:14:04.977Z",
+        },
+      ],
+      "2026-12-27T00:00:00.000Z",
+      [
+        {
+          lemma: "experts",
+          encounterCount: 2,
+          lookupCount: 1,
+          lastSeenAt: "2026-12-26T03:13:04.977Z",
+          lastUrl: "https://lifehacker.com/",
+          lastContext: "Our team of experts spend over 5,000 hours researching.",
+        },
+      ],
+    );
+
+    expect(pack.cards).toHaveLength(1);
+    expect(pack.cards[0]?.lemma).toBe("expert");
+    expect(pack.cards[0]?.lookupCount).toBe(1);
+  });
+
+  it("groups curly and straight world's onto one exported card", () => {
+    const pack = exportStudyPack(
+      [],
+      [
+        {
+          id: "t1",
+          url: "https://lifehacker.com/",
+          sourceText: "world’s",
+          translatedText: "世界の",
+          sourceLang: "en",
+          targetLang: "ja",
+          lemma: "world’s",
+          contextBefore: "Lifehacker has been the",
+          contextAfter: "leading guide",
+          createdAt: "2026-12-26T03:09:13.894Z",
+        },
+        {
+          id: "t2",
+          url: "https://lifehacker.com/",
+          sourceText: "world's",
+          translatedText: "世界の",
+          sourceLang: "en",
+          targetLang: "ja",
+          lemma: "world's",
+          contextBefore: "Lifehacker has been the",
+          contextAfter: "leading guide",
+          createdAt: "2026-12-26T03:10:13.894Z",
+        },
+      ],
+      "2026-12-27T00:00:00.000Z",
+    );
+
+    expect(pack.cards).toHaveLength(1);
+    expect(pack.cards[0]?.lemma).toBe("world's");
+  });
 });

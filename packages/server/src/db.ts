@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import {
   exportStudyPack,
   isArticlePage,
-  normalizeTerm,
+  alignLemma,
   type ArticleRecord,
   type StudyPack,
   type TranslationLog,
@@ -117,7 +117,7 @@ export class TsumugiStore {
     createdAt?: string;
   }): TranslationLog {
     const createdAt = input.createdAt ?? new Date().toISOString();
-    const lemma = normalizeTerm(input.sourceText);
+    const lemma = alignLemma(input.sourceText);
     const id = crypto.randomUUID();
     this.db
       .prepare(
@@ -185,15 +185,16 @@ export class TsumugiStore {
     seenAt: string;
     lookedUp: boolean;
   }): void {
-    if (!input.lemma) return;
-    const existing = asRow<VocabRow>(this.db.prepare("SELECT * FROM vocab WHERE lemma = ?").get(input.lemma));
+    const lemma = alignLemma(input.lemma);
+    if (!lemma) return;
+    const existing = asRow<VocabRow>(this.db.prepare("SELECT * FROM vocab WHERE lemma = ?").get(lemma));
     if (!existing) {
       this.db
         .prepare(
           `INSERT INTO vocab (lemma, encounter_count, lookup_count, last_seen_at, last_url, last_context)
            VALUES (?, 1, ?, ?, ?, ?)`,
         )
-        .run(input.lemma, input.lookedUp ? 1 : 0, input.seenAt, input.url, input.context);
+        .run(lemma, input.lookedUp ? 1 : 0, input.seenAt, input.url, input.context);
       return;
     }
 
@@ -208,7 +209,7 @@ export class TsumugiStore {
                last_context = ?
            WHERE lemma = ?`,
         )
-        .run(input.seenAt, input.url, input.context, input.lemma);
+        .run(input.seenAt, input.url, input.context, lemma);
       return;
     }
 
@@ -219,7 +220,7 @@ export class TsumugiStore {
              last_seen_at = ?
          WHERE lemma = ?`,
       )
-      .run(input.seenAt, input.lemma);
+      .run(input.seenAt, lemma);
   }
 }
 
