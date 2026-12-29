@@ -1,4 +1,4 @@
-import { app, BrowserWindow, WebContentsView, ipcMain, session } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, session, type WebFrameMain } from "electron";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,6 +65,7 @@ function createWindow(): void {
       preload: path.join(root, "preload-page.js"),
       contextIsolation: true,
       nodeIntegration: false,
+      nodeIntegrationInSubFrames: true,
       sandbox: true,
     },
   });
@@ -95,10 +96,14 @@ function createWindow(): void {
   page.on("did-finish-load", () => {
     void onPageLoaded();
   });
+  page.on("did-frame-finish-load", (_event, isMainFrame) => {
+    if (!isMainFrame) void injectReader();
+  });
   page.on("before-input-event", (event, input) => {
     if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "t") {
       event.preventDefault();
-      page.send("tsumugi-page-message", { type: "translate-selection" });
+      const frame = page.focusedFrame ?? page.mainFrame;
+      frame.send("tsumugi-page-message", { type: "translate-selection" });
     }
   });
 
@@ -173,13 +178,37 @@ async function injectReader(): Promise<void> {
   if (!pageView) return;
   const url = pageView.webContents.getURL();
   if (!isAllowedNavigation(url) && !isPdfViewerUrl(url)) return;
-  const already = await pageView.webContents.executeJavaScript("Boolean(window.__tsumugiReader)", true);
-  if (already === true) return;
   const css = await readFile(path.join(extensionDist, "content.css"), "utf8");
   const js = await readFile(path.join(extensionDist, "content.js"), "utf8");
-  await pageView.webContents.insertCSS(css);
-  await pageView.webContents.executeJavaScript(js, true);
-  await pageView.webContents.executeJavaScript("window.__tsumugiReader = true", true);
+  for (const frame of pageView.webContents.mainFrame.framesInSubtree) {
+    await injectReaderIntoFrame(frame, css, js);
+  }
+}
+
+async function injectReaderIntoFrame(
+  frame: WebFrameMain,
+  css: string,
+  js: string,
+): Promise<void> {
+  if (frame.detached) return;
+  if (!isAllowedNavigation(frame.url) && !isPdfViewerUrl(frame.url)) return;
+  try {
+    const already = await frame.executeJavaScript("Boolean(window.__tsumugiReader)", true);
+    if (already === true) return;
+    await frame.executeJavaScript(
+      `(() => {
+        const style = document.createElement("style");
+        style.setAttribute("data-tsumugi", "reader");
+        style.textContent = ${JSON.stringify(css)};
+        document.documentElement.appendChild(style);
+      })()`,
+      true,
+    );
+    await frame.executeJavaScript(js, true);
+    await frame.executeJavaScript("window.__tsumugiReader = true", true);
+  } catch {
+    // Cross-origin or unfinished frames can reject injection; skip that frame.
+  }
 }
 
 async function publishState(): Promise<void> {
@@ -257,21 +286,39 @@ async function runVerify(): Promise<void> {
   try {
     await openPage(target);
     await waitFor(async () => {
-      const ready = await pageView?.webContents.executeJavaScript(
-        "Boolean(window.tsumugiRuntime && window.__tsumugiReader)",
-      );
-      return ready === true;
+      const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
+      for (const frame of frames) {
+        const hasNeedle = await frame
+          .executeJavaScript(`(document.body?.innerText ?? "").includes(${JSON.stringify(needle)})`)
+          .catch(() => false);
+        if (hasNeedle !== true) continue;
+        const ready = await frame
+          .executeJavaScript("Boolean(window.tsumugiRuntime && window.__tsumugiReader)")
+          .catch(() => false);
+        if (ready === true) return true;
+      }
+      return false;
     });
     const popover = await waitFor(async () => {
-      await pageView?.webContents.executeJavaScript(selectWordScript(needle), true);
-      const text = await pageView?.webContents.executeJavaScript(
-        "document.getElementById('tsumugi-popover')?.innerText ?? ''",
-      );
-      return typeof text === "string" && text.trim() ? text : undefined;
+      const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
+      for (const frame of frames) {
+        await frame.executeJavaScript(selectWordScript(needle), true).catch(() => false);
+        const text = await frame
+          .executeJavaScript("document.getElementById('tsumugi-popover')?.innerText ?? ''")
+          .catch(() => "");
+        if (typeof text === "string" && text.trim()) return text;
+      }
+      return undefined;
     }, 15000);
-    const saveButtons = await pageView.webContents.executeJavaScript(
-      "[...document.querySelectorAll('button, a')].filter((node) => /保存|覚えた/.test(node.textContent ?? '')).length",
-    );
+    let saveButtons = 0;
+    for (const frame of pageView.webContents.mainFrame.framesInSubtree) {
+      const count = await frame
+        .executeJavaScript(
+          "[...document.querySelectorAll('button, a')].filter((node) => /保存|覚えた/.test(node.textContent ?? '')).length",
+        )
+        .catch(() => 0);
+      saveButtons += typeof count === "number" ? count : 0;
+    }
     let adProbe: string | undefined;
     if (process.env.TSUMUGI_SHELL_VERIFY_ADBLOCK === "1") {
       adProbe = await waitFor(async () => {
