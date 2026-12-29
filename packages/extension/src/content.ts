@@ -1,6 +1,7 @@
 import {
   CHROME_SELECTOR,
   READABLE_SELECTORS,
+  alignLemma,
   extractArticleFromDocument,
   isArticlePage,
   scoreReadableText,
@@ -95,7 +96,7 @@ async function applyHints(): Promise<void> {
 
 function paintHints(hints: SubtleHint[]): void {
   const unique = new Map<string, SubtleHint>();
-  for (const hint of hints) unique.set(hint.lemma, hint);
+  for (const hint of hints) unique.set(alignLemma(hint.lemma), hint);
 
   const walker = document.createTreeWalker(readableRoot ?? document.body, NodeFilter.SHOW_TEXT);
   const nodes: Text[] = [];
@@ -115,12 +116,12 @@ function paintHints(hints: SubtleHint[]): void {
 function wrapHintsInTextNode(node: Text, hints: Map<string, SubtleHint>): void {
   const value = node.nodeValue ?? "";
   const matches: Array<{ start: number; end: number; hint: SubtleHint }> = [];
-  for (const hint of hints.values()) {
-    const re = new RegExp(`\\b${escapeRegExp(hint.lemma).replace(/'/g, "['’]")}\\b`, "gi");
-    for (const match of value.matchAll(re)) {
-      if (match.index === undefined) continue;
-      matches.push({ start: match.index, end: match.index + match[0].length, hint });
-    }
+  const wordRe = /\b[A-Za-z]+(?:['’][A-Za-z]+)?\b/g;
+  for (const match of value.matchAll(wordRe)) {
+    if (match.index === undefined) continue;
+    const hint = hints.get(alignLemma(match[0]));
+    if (!hint) continue;
+    matches.push({ start: match.index, end: match.index + match[0].length, hint });
   }
   if (matches.length === 0) return;
   matches.sort((a, b) => a.start - b.start);
@@ -255,8 +256,4 @@ function nearbyText(anchor?: HTMLElement): string {
   const node = selection.getRangeAt(0).commonAncestorContainer;
   const element = node instanceof HTMLElement ? node : node.parentElement;
   return element?.textContent ?? "";
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

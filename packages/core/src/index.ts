@@ -15,6 +15,7 @@ export type {
 } from "./types.js";
 
 export {
+  alignLemma,
   collectCandidateLemmas,
   detectLanguage,
   isImportantTerm,

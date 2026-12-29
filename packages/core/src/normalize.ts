@@ -14,6 +14,8 @@ const STOPWORDS = new Set([
 
 const WORD_RE = /[A-Za-z]+(?:['’][A-Za-z]+)?/g;
 
+const LEMMA_ALIASES = new Map<string, string>([["experts", "expert"]]);
+
 export function normalizeTerm(input: string): string {
   return input
     .normalize("NFKC")
@@ -22,6 +24,15 @@ export function normalizeTerm(input: string): string {
     .replace(/\s+/g, " ")
     .toLowerCase()
     .replace(/^[\p{P}\p{S}]+|[\p{P}\p{S}]+$/gu, "");
+}
+
+export function alignLemma(input: string): string {
+  const normalized = normalizeTerm(input);
+  if (!normalized) return "";
+  return normalized
+    .split(" ")
+    .map((part) => LEMMA_ALIASES.get(part) ?? part)
+    .join(" ");
 }
 
 export function tokenizeEnglish(text: string): string[] {
@@ -51,7 +62,7 @@ export function detectLanguage(text: string): "en" | "ja" {
 export function collectCandidateLemmas(text: string): string[] {
   const lemmas = new Set<string>();
   for (const token of tokenizeEnglish(text)) {
-    const lemma = normalizeTerm(token);
+    const lemma = alignLemma(token);
     if (isImportantTerm(lemma)) lemmas.add(lemma);
   }
   return [...lemmas];

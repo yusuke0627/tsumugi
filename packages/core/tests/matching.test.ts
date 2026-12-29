@@ -51,6 +51,69 @@ describe("findOccurrences", () => {
   });
 });
 
+describe("aligned reappearance hints", () => {
+  it("hints experts after a lookup saved as expert", () => {
+    const vocab: VocabEntry[] = [
+      {
+        lemma: "expert",
+        encounterCount: 1,
+        lookupCount: 1,
+        lastSeenAt: "2026-12-01T00:00:00.000Z",
+        lastUrl: "https://example.com/first",
+        lastContext: "Our team of experts spend hours researching.",
+      },
+    ];
+    const hits = matchReappearances(
+      "Later pages still quote those experts in the same field.",
+      vocab,
+      "https://example.com/second",
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.lemma).toBe("expert");
+    expect(hits[0]?.surface).toBe("experts");
+  });
+
+  it("hints expert after an older vocab row still stores experts", () => {
+    const vocab: VocabEntry[] = [
+      {
+        lemma: "experts",
+        encounterCount: 1,
+        lookupCount: 1,
+        lastSeenAt: "2026-12-01T00:00:00.000Z",
+        lastUrl: "https://example.com/first",
+        lastContext: "Our team of experts spend hours researching.",
+      },
+    ];
+    const hints = selectSubtleHints(
+      "A later note cites one expert by name.",
+      vocab,
+      "https://example.com/second",
+    );
+    expect(hints.some((hint) => hint.kind === "reappearance" && hint.lemma === "expert")).toBe(true);
+  });
+
+  it("hints world’s after a lookup saved as world's", () => {
+    const vocab: VocabEntry[] = [
+      {
+        lemma: "world's",
+        encounterCount: 1,
+        lookupCount: 1,
+        lastSeenAt: "2026-12-01T00:00:00.000Z",
+        lastUrl: "https://example.com/first",
+        lastContext: "the world's leading guide",
+      },
+    ];
+    const hits = matchReappearances(
+      "Lifehacker has been the world’s leading guide.",
+      vocab,
+      "https://example.com/second",
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]?.lemma).toBe("world's");
+    expect(hits[0]?.surface).toBe("world’s");
+  });
+});
+
 describe("surroundingContext", () => {
   it("does not cut example windows through the middle of a word", () => {
     const text = "Our team of experts spend hours researching products.";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  alignLemma,
   detectLanguage,
   isImportantTerm,
   isStopword,
@@ -16,6 +17,19 @@ describe("normalizeTerm", () => {
   it("keeps inner apostrophes and collapses whitespace", () => {
     expect(normalizeTerm("Don't   stop")).toBe("don't stop");
     expect(normalizeTerm("world’s")).toBe("world's");
+  });
+});
+
+describe("alignLemma", () => {
+  it("maps experts and expert onto one lemma", () => {
+    expect(alignLemma("experts")).toBe("expert");
+    expect(alignLemma("expert")).toBe("expert");
+    expect(alignLemma("Experts!")).toBe("expert");
+  });
+
+  it("maps curly and straight world's onto one lemma", () => {
+    expect(alignLemma("world’s")).toBe("world's");
+    expect(alignLemma("world's")).toBe("world's");
   });
 });
 

@@ -1,4 +1,4 @@
-import { isImportantTerm, normalizeTerm } from "./normalize.js";
+import { alignLemma, isImportantTerm, normalizeTerm } from "./normalize.js";
 import type { ReappearanceHit, SubtleHint, TextSpan, VocabEntry } from "./types.js";
 
 const MAX_HINTS = 8;
@@ -31,6 +31,26 @@ export function findOccurrences(text: string, lemma: string): TextSpan[] {
   return hits;
 }
 
+function findAlignedOccurrences(text: string, lemma: string): TextSpan[] {
+  const target = alignLemma(lemma);
+  if (!target) return [];
+  if (target.includes(" ")) return findOccurrences(text, target);
+
+  const hits: TextSpan[] = [];
+  const re = /\b[A-Za-z]+(?:['’][A-Za-z]+)?\b/g;
+  for (const match of text.matchAll(re)) {
+    if (match.index === undefined) continue;
+    if (alignLemma(match[0]) !== target) continue;
+    hits.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      surface: match[0],
+      lemma: target,
+    });
+  }
+  return hits;
+}
+
 function foldApostrophes(text: string): string {
   return text.replace(/[\u2018\u2019\u02BC]/g, "'");
 }
@@ -42,14 +62,14 @@ export function matchReappearances(
 ): ReappearanceHit[] {
   const ranked = [...vocab]
     .filter((entry) => entry.lookupCount > 0)
-    .sort((a, b) => b.lemma.length - a.lemma.length);
+    .sort((a, b) => alignLemma(b.lemma).length - alignLemma(a.lemma).length);
 
   const occupied: Array<{ start: number; end: number }> = [];
   const hits: ReappearanceHit[] = [];
 
   for (const entry of ranked) {
     if (currentUrl && entry.lastUrl === currentUrl) continue;
-    for (const span of findOccurrences(text, entry.lemma)) {
+    for (const span of findAlignedOccurrences(text, entry.lemma)) {
       if (occupied.some((range) => span.start < range.end && span.end > range.start)) {
         continue;
       }
@@ -71,7 +91,12 @@ export function selectSubtleHints(
   vocab: readonly VocabEntry[],
   currentUrl?: string,
 ): SubtleHint[] {
-  const known = new Map(vocab.map((entry) => [entry.lemma, entry]));
+  const known = new Map<string, VocabEntry>();
+  for (const entry of vocab) {
+    const lemma = alignLemma(entry.lemma);
+    const existing = known.get(lemma);
+    if (!existing || entry.lookupCount > existing.lookupCount) known.set(lemma, entry);
+  }
   const reappearances = matchReappearances(text, vocab, currentUrl);
   const hints: SubtleHint[] = reappearances.slice(0, MAX_HINTS).map((hit) => ({
     start: hit.start,
@@ -105,7 +130,7 @@ function collectImportantSpans(text: string): TextSpan[] {
   const re = /\b[A-Za-z]+(?:['’][A-Za-z]+)?\b/g;
   for (const match of text.matchAll(re)) {
     if (match.index === undefined) continue;
-    const lemma = normalizeTerm(match[0]);
+    const lemma = alignLemma(match[0]);
     if (!isImportantTerm(lemma)) continue;
     spans.push({
       start: match.index,
