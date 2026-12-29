@@ -43,3 +43,5 @@ export {
 } from "./article.js";
 
 export { cleanStudyContext, exportStudyPack, joinStudyContext } from "./export.js";
+
+export { isArticlePage } from "./article-page.js";

@@ -2,6 +2,7 @@ import {
   CHROME_SELECTOR,
   READABLE_SELECTORS,
   extractArticleFromDocument,
+  isArticlePage,
   scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
@@ -68,6 +69,7 @@ async function persistArticle(): Promise<void> {
     bodyText: pageText || collectReadableText(),
   });
   if (article.body.length < 80) return;
+  if (!isArticlePage({ url: article.url, title: article.title, body: article.body })) return;
   await send({
     type: "save-article",
     payload: {
@@ -82,6 +84,7 @@ async function persistArticle(): Promise<void> {
 async function applyHints(): Promise<void> {
   const text = pageText || collectReadableText();
   if (!text) return;
+  if (!isArticlePage({ url: location.href, title: document.title, body: text })) return;
   const result = await send<{ hints: SubtleHint[] }>({
     type: "page-hints",
     payload: { url: location.href, text },

@@ -2,6 +2,7 @@ import http from "node:http";
 import {
   collectCandidateLemmas,
   detectLanguage,
+  isArticlePage,
   matchReappearances,
   selectSubtleHints,
   surroundingContext,
@@ -46,6 +47,10 @@ async function handleRequest(
     const title = requiredString(body, "title");
     const text = requiredString(body, "body");
     const dwellMs = optionalNumber(body, "dwellMs") ?? 0;
+    if (!isArticlePage({ url: articleUrl, title, body: text })) {
+      sendJson(res, 200, { skipped: true });
+      return;
+    }
     const article = store.saveArticle({ url: articleUrl, title, body: text, dwellMs });
     store.recordEncounters(articleUrl, collectCandidateLemmas(text), text.slice(0, 240));
     sendJson(res, 200, { article });
@@ -94,6 +99,10 @@ async function handleRequest(
     const body = await readJson(req);
     const pageUrl = requiredString(body, "url");
     const text = requiredString(body, "text");
+    if (!isArticlePage({ url: pageUrl, body: text })) {
+      sendJson(res, 200, { hints: [], reappearances: [] });
+      return;
+    }
     const vocab = store.listVocab();
     sendJson(res, 200, {
       hints: selectSubtleHints(text, vocab, pageUrl),

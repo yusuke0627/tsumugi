@@ -104,6 +104,140 @@ describe("tsumugi server", () => {
     expect(exported.body.cards[0]?.translation).toBe("文脈");
   });
 
+  it("skips saving and hinting non-article pages, and keeps Wikipedia", async () => {
+    const { baseUrl, store } = await startTestServer();
+    const wikiBody =
+      "Reading is a multifaceted cognitive process that involves word recognition, comprehension, fluency, and motivation.";
+
+    const google = await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://www.google.com/search?q=reading",
+        title: "reading - Google Search",
+        body: "About 900,000 results. Reading is the process of taking in written language. People also ask about fluency.",
+      }),
+    });
+    expect(google.status).toBe(200);
+    expect(google.body.skipped).toBe(true);
+
+    const github = await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://github.com/yusuke0627/tsumugi",
+        title: "yusuke0627/tsumugi",
+        body: "Code Issues Pull requests Actions Projects Wiki. Reading the README explains how the local server starts.",
+      }),
+    });
+    expect(github.body.skipped).toBe(true);
+
+    const dashboard = await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://app.example.com/dashboard",
+        title: "Dashboard",
+        body: "Overview\nUsers\nBilling\nSettings\nReports\nAlerts\nAPI keys\nUsage\nTeam\nSupport",
+      }),
+    });
+    expect(dashboard.body.skipped).toBe(true);
+
+    const wiki = await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://en.wikipedia.org/wiki/Reading",
+        title: "Reading - Wikipedia",
+        body: wikiBody,
+      }),
+    });
+    expect(wiki.status).toBe(200);
+    expect(wiki.body.article.url).toBe("https://en.wikipedia.org/wiki/Reading");
+
+    const listed = await json(baseUrl, "/v1/articles");
+    expect(listed.body.articles).toHaveLength(1);
+    expect(listed.body.articles[0]?.url).toBe("https://en.wikipedia.org/wiki/Reading");
+
+    await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://en.wikipedia.org/wiki/Reading",
+        sourceText: "comprehension",
+        translatedText: "理解",
+        contextBefore: "word recognition,",
+        contextAfter: ", fluency, and motivation.",
+      }),
+    });
+
+    const googleHints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://www.google.com/search?q=comprehension",
+        text: "Search results mention comprehension in several snippets about reading.",
+      }),
+    });
+    expect(googleHints.body.hints).toEqual([]);
+    expect(googleHints.body.reappearances).toEqual([]);
+
+    const githubHints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://github.com/yusuke0627/tsumugi/issues/7",
+        text: "Keep non-article pages out of learning data, including comprehension notes.",
+      }),
+    });
+    expect(githubHints.body.hints).toEqual([]);
+
+    const dashboardHints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://app.example.com/dashboard",
+        text: "Overview Users Billing Settings Reports Alerts comprehension Usage Team Support",
+      }),
+    });
+    expect(dashboardHints.body.hints).toEqual([]);
+
+    const wikiHints = await json(baseUrl, "/v1/page-hints", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://en.wikipedia.org/wiki/Literacy",
+        text: "Later reading still depends on comprehension and practice.",
+      }),
+    });
+    expect(wikiHints.body.reappearances[0]?.lemma).toBe("comprehension");
+
+    store.saveArticle({
+      url: "https://www.google.com/search?q=legacy",
+      title: "legacy - Google Search",
+      body: "UNIQUE_SEARCH_SNIPPET_BODY comprehension appears in this leftover search page text.",
+    });
+    await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://www.google.com/search?q=legacy",
+        sourceText: "comprehension",
+        translatedText: "理解",
+        contextBefore: "lookup window",
+        contextAfter: "from a search page",
+      }),
+    });
+
+    const exported = await json(baseUrl, "/v1/export");
+    const exportedText = JSON.stringify(exported.body);
+    expect(exportedText).not.toContain("UNIQUE_SEARCH_SNIPPET_BODY");
+    expect(exported.body.cards[0]?.examples.some((example: { context: string }) => example.context.includes("UNIQUE_SEARCH_SNIPPET_BODY"))).toBe(
+      false,
+    );
+    expect(store.listArticles().some((article) => article.url.includes("google.com/search"))).toBe(true);
+  });
+
   it("treats an already listening tsumugi server as healthy", async () => {
     const port = await unusedPort();
     const dbPath = path.join(os.tmpdir(), `tsumugi-listen-${port}.sqlite`);
