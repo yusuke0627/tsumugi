@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Ad blocking fixture</title>
+  </head>
+  <body>
+    <article>
+      <h1>Reading with ads nearby</h1>
+      <p>
+        Reading is the process of taking in the sense of letters or symbols.
+        Comprehension is the ability to understand what the text means.
+        A reader who pauses on a difficult word still wants the page to stay calm.
+      </p>
+      <p>
+        This fixture is long enough to count as an article body for tsumugi.
+        The shell should inject the same quiet translation used by the extension.
+      </p>
+    </article>
+    <script>
+      window.__tsumugiAdProbe = "pending";
+      window.__tsumugiArticleProbe = "pending";
+      fetch("https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js")
+        .then(() => {
+          window.__tsumugiAdProbe = "loaded";
+        })
+        .catch(() => {
+          window.__tsumugiAdProbe = "blocked";
+        });
+      fetch("https://en.wikipedia.org/static/favicon/wikipedia.ico", { mode: "no-cors" })
+        .then(() => {
+          window.__tsumugiArticleProbe = "loaded";
+        })
+        .catch(() => {
+          window.__tsumugiArticleProbe = "failed";
+        });
+    </script>
+  </body>
+</html>

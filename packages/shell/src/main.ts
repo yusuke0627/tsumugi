@@ -1,8 +1,9 @@
-import { app, BrowserWindow, WebContentsView, ipcMain } from "electron";
+import { app, BrowserWindow, WebContentsView, ipcMain, session } from "electron";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pingHealth, resolveConfig, startServer, type StartedServer } from "@tsumugi/server";
+import { shouldBlockRequest } from "./adblock.js";
 import { isAllowedNavigation, resolveAddress } from "./navigate.js";
 import { handleShellMessage, shellServerOrigin } from "./runtime.js";
 import type { RuntimeRequest } from "../../extension/src/protocol.js";
@@ -18,10 +19,17 @@ let started: StartedServer | undefined;
 
 async function boot(): Promise<void> {
   started = await startServer(resolveConfig());
+  installAdBlock();
   createWindow();
   if (process.env.TSUMUGI_SHELL_VERIFY === "1") {
     await runVerify();
   }
+}
+
+function installAdBlock(): void {
+  session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: shouldBlockRequest(details.url, details.resourceType) });
+  });
 }
 
 function createWindow(): void {
@@ -181,12 +189,30 @@ async function runVerify(): Promise<void> {
     const saveButtons = await pageView.webContents.executeJavaScript(
       "[...document.querySelectorAll('button, a')].filter((node) => /保存|覚えた/.test(node.textContent ?? '')).length",
     );
+    let adProbe: string | undefined;
+    if (process.env.TSUMUGI_SHELL_VERIFY_ADBLOCK === "1") {
+      adProbe = await waitFor(async () => {
+        const value = await pageView?.webContents.executeJavaScript("window.__tsumugiAdProbe ?? ''");
+        return value === "blocked" || value === "loaded" ? value : undefined;
+      });
+      if (adProbe !== "blocked") {
+        throw new Error(`ad request was ${adProbe}`);
+      }
+      const articleProbe = await waitFor(async () => {
+        const value = await pageView?.webContents.executeJavaScript("window.__tsumugiArticleProbe ?? ''");
+        return value === "loaded" || value === "failed" ? value : undefined;
+      });
+      if (articleProbe !== "loaded") {
+        throw new Error(`article request was ${articleProbe}`);
+      }
+    }
     console.log(
       JSON.stringify({
         ok: true,
         url: pageView.webContents.getURL(),
         popover,
         saveButtons,
+        ...(adProbe ? { adProbe } : {}),
       }),
     );
     app.exit(0);
