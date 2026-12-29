@@ -1,9 +1,28 @@
-import { hitCanvasRun, wordFromRun, type CanvasRun } from "./canvas-text.js";
+import {
+  hitCanvasRun,
+  stripCanvasMarks,
+  wordFromRun,
+  type CanvasRun,
+} from "./canvas-text.js";
 
 type PageCanvasRun = CanvasRun & { canvas: HTMLCanvasElement };
 
 export function canvasPageSource(): string {
-  return `${hitCanvasRun.toString()}\n${wordFromRun.toString()}\n${selectCanvasWord.toString()}\n(${installCanvasReader.toString()})();`;
+  return `${stripCanvasMarks.toString()}\n${hitCanvasRun.toString()}\n${wordFromRun.toString()}\n${canvasAtPoint.toString()}\n${selectCanvasWord.toString()}\n(${installCanvasReader.toString()})();`;
+}
+
+function canvasAtPoint(clientX: number, clientY: number): HTMLCanvasElement | undefined {
+  return [...document.querySelectorAll("canvas")].find((canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    return (
+      rect.width > 0 &&
+      rect.height > 0 &&
+      clientX >= rect.left &&
+      clientX <= rect.right &&
+      clientY >= rect.top &&
+      clientY <= rect.bottom
+    );
+  });
 }
 
 function installCanvasReader(): void {
@@ -44,9 +63,12 @@ function installCanvasReader(): void {
   document.addEventListener(
     "mouseup",
     (event) => {
-      if (!(event.target instanceof HTMLCanvasElement)) return;
       if ((window.getSelection()?.toString() ?? "").trim()) return;
-      const canvas = event.target;
+      const canvas =
+        event.target instanceof HTMLCanvasElement
+          ? event.target
+          : canvasAtPoint(event.clientX, event.clientY);
+      if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) return;
       const localX = ((event.clientX - rect.left) / rect.width) * canvas.width;

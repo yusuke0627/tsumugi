@@ -49,7 +49,7 @@ function createWindow(): void {
     minHeight: 480,
     title: "tsumugi",
     backgroundColor: "#f6f3ec",
-    show: process.env.TSUMUGI_SHELL_VERIFY !== "1",
+    show: true,
   });
 
   chromeView = new WebContentsView({
@@ -316,7 +316,7 @@ async function runVerify(): Promise<void> {
         if (ready === true) return true;
       }
       return false;
-    });
+    }, 15000);
     const popover = await waitFor(async () => {
       const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
       for (const frame of frames) {
@@ -387,7 +387,8 @@ function clickCanvasWordScript(word: string): string {
     const width = ctx.measureText(needle).width;
     const clientX = rect.left + ((start + width / 2) / canvas.width) * rect.width;
     const clientY = rect.top + ((run.y - run.height / 2) / canvas.height) * rect.height;
-    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX, clientY }));
+    const top = document.elementFromPoint(clientX, clientY) ?? canvas;
+    top.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX, clientY }));
     return true;
   })()`;
 }
