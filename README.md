@@ -26,13 +26,14 @@ tsumugi の目的は、**読む体験と学習する体験の切り替えコス�
 
 フェーズ1はルートAです。Chromium フォークには進まず、Chrome 拡張（Manifest V3）と `127.0.0.1` だけで待ち受けるローカルサーバーで UX を検証します。
 
-将来 Electron / CEF や独自 Chromium シェルへ移せるよう、本文抽出・語彙状態・再登場マッチング・教材変換は `core` に分離しています。
+将来 Electron / CEF や独自 Chromium シェルへ移せるよう、本文抽出・語彙状態・再登場マッチング・教材変換は `core` に分離しています。フェーズ3の最初の載せ替え先は Electron の Chromium シェルです。
 
 ```
 tsumugi/
   packages/core         共有型、正規化、本文抽出、再登場マッチング、教材エクスポート
   packages/server       ローカル HTTP + SQLite（クラウド非依存）
   packages/extension    MV3 拡張（翻訳ポップオーバー、自動記録、極薄ヒント、最小ポップアップ）
+  packages/shell        Electron の Chromium シェル
 ```
 
 ### core
@@ -81,9 +82,10 @@ Chrome 拡張 + ローカルサーバーで、ゼロフリクション読書の�
 
 ### フェーズ3
 
-- Electron / CEF または独自 Chromium シェルへの移行
-- 広告ブロックのネイティブ組込
-- `core` をそのまま載せ替え、ブラウザ自体を英語学習の読書環境にする
+- Electron の Chromium シェルで、拡張と同じ静かな読書体験を出す
+- `http` / `https` に加え、`file://` の HTML でも語句を選ぶと小さな訳が出る
+- 広告ブロックのネイティブ組込と独自 Chromium フォークは、この先の作業
+- `core` と SQLite の意味はそのまま使う
 
 ## 必要環境
 
@@ -116,6 +118,14 @@ npm run setup:local
 3. 「パッケージ化されていない拡張機能を読み込む」で `packages/extension/dist` を選びます。`setup:local` のあとは拡張の再読み込みが必要です。
 4. 英語の記事を開き、詰まった語句を選択します。翻訳が小さく出れば成功です。
 5. ツールバーの tsumugi アイコンから、サーバー接続、翻訳エンジン、直近の翻訳ログを確認できます。
+
+シェルで読む場合:
+
+```bash
+npm run dev:shell
+```
+
+アドレスバーに URL か HTML ファイルのパスを入れます。翻訳は内蔵辞書です。保存ボタンは出ません。
 
 環境変数:
 

@@ -185,7 +185,7 @@ function bindInteractions(): void {
     }
   });
 
-  chrome.runtime.onMessage.addListener((message: { type?: string }) => {
+  extensionRuntime().onMessage.addListener((message: { type?: string }) => {
     if (message.type === "translate-selection") {
       const selected = window.getSelection()?.toString().trim() ?? "";
       if (selected) void translateAndShow(selected);
@@ -275,9 +275,24 @@ function hidePopover(): void {
   document.getElementById(POPOVER_ID)?.remove();
 }
 
+function extensionRuntime(): {
+  sendMessage(message: RuntimeRequest): Promise<unknown>;
+  onMessage: { addListener(listener: (message: { type?: string }) => void): void };
+} {
+  const shell = (
+    globalThis as {
+      tsumugiRuntime?: {
+        sendMessage(message: RuntimeRequest): Promise<unknown>;
+        onMessage: { addListener(listener: (message: { type?: string }) => void): void };
+      };
+    }
+  ).tsumugiRuntime;
+  return shell ?? chrome.runtime;
+}
+
 async function send<T>(message: RuntimeRequest): Promise<T | undefined> {
   try {
-    const response = (await chrome.runtime.sendMessage(message)) as
+    const response = (await extensionRuntime().sendMessage(message)) as
       | { ok: true; payload: T }
       | { ok: false; error: string };
     if (!response?.ok) return undefined;
