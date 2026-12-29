@@ -20,7 +20,7 @@ export type RuntimeRequest =
     }
   | { type: "page-hints"; payload: { url: string; text: string } }
   | { type: "recent-translations" }
-  | { type: "translate"; payload: { text: string } }
+  | { type: "translate"; payload: { text: string; contextBefore?: string; contextAfter?: string } }
   | { type: "translator-status" };
 
 export interface HealthResponse {
