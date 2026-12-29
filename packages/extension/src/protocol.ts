@@ -28,10 +28,10 @@ export type RuntimeRequest =
     }
   | { type: "page-hints"; payload: { url: string; text: string } }
   | { type: "recent-translations" }
-  | { type: "translate"; payload: { text: string; contextBefore?: string; contextAfter?: string } }
+  | { type: "translate"; payload: { text: string; sourceLang?: LanguageCode; contextBefore?: string; contextAfter?: string } }
   | {
       type: "translator-status";
-      payload?: { text?: string; contextBefore?: string; contextAfter?: string };
+      payload?: { text?: string; sourceLang?: LanguageCode; contextBefore?: string; contextAfter?: string };
     };
 
 export interface HealthResponse {

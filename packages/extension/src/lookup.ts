@@ -15,8 +15,18 @@ export function locateLookup(
     return { start: chosen.start, end: chosen.end };
   }
 
-  const index = text.toLowerCase().indexOf(selected.toLowerCase());
+  const folded = text.toLowerCase();
+  const needle = selected.toLowerCase();
+  let index = folded.indexOf(needle);
   if (index < 0) return undefined;
+  if (nearby && needle) {
+    for (let at = index; at >= 0; at = folded.indexOf(needle, at + needle.length)) {
+      if (nearbyIncludesContext(text, { start: at, end: at + needle.length }, nearby)) {
+        index = at;
+        break;
+      }
+    }
+  }
 
   let start = index;
   let end = index + selected.length;

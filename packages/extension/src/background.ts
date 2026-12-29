@@ -1,3 +1,4 @@
+import type { LanguageCode } from "@tsumugi/core";
 import {
   NATIVE_HOST_NAME,
   SERVER_ORIGIN,
@@ -51,6 +52,7 @@ async function handleMessage(message: RuntimeRequest): Promise<unknown> {
     case "translate": {
       const request = {
         text: message.payload.text,
+        ...(message.payload.sourceLang !== undefined ? { sourceLang: message.payload.sourceLang } : {}),
         ...(message.payload.contextBefore !== undefined
           ? { contextBefore: message.payload.contextBefore }
           : {}),
@@ -80,6 +82,7 @@ async function handleMessage(message: RuntimeRequest): Promise<unknown> {
 
 async function translateWithFallback(request: {
   text: string;
+  sourceLang?: LanguageCode;
   contextBefore?: string;
   contextAfter?: string;
 }): Promise<TranslateResult> {
@@ -109,6 +112,7 @@ async function translateWithFallback(request: {
 
 async function probeTranslatorStatus(payload?: {
   text?: string;
+  sourceLang?: LanguageCode;
   contextBefore?: string;
   contextAfter?: string;
 }): Promise<{
@@ -120,6 +124,7 @@ async function probeTranslatorStatus(payload?: {
   const request = text
     ? {
         text,
+        ...(payload?.sourceLang !== undefined ? { sourceLang: payload.sourceLang } : {}),
         ...(payload?.contextBefore !== undefined ? { contextBefore: payload.contextBefore } : {}),
         ...(payload?.contextAfter !== undefined ? { contextAfter: payload.contextAfter } : {}),
       }
@@ -152,7 +157,7 @@ async function probeTranslatorStatus(payload?: {
 
 async function sendOffscreen<T>(message: {
   type: string;
-  payload?: { text: string; contextBefore?: string; contextAfter?: string };
+  payload?: { text: string; sourceLang?: LanguageCode; contextBefore?: string; contextAfter?: string };
 }): Promise<T | undefined> {
   await setupOffscreenDocument();
   const response = (await chrome.runtime.sendMessage({ ...message, target: "offscreen" })) as

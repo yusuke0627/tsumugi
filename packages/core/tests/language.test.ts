@@ -3,6 +3,7 @@ import {
   detectLanguage,
   dictionarySupports,
   isLanguageCode,
+  pageLanguageOf,
   resolveSourceLanguage,
   translationPair,
   usesEnglishLearning,
@@ -37,6 +38,21 @@ describe("detectLanguage", () => {
     expect(detectLanguage("niño")).toBe("es");
     expect(detectLanguage("los libros")).toBe("es");
   });
+
+  it("keeps English articles English when a few foreign words appear", () => {
+    const article =
+      "Reading is a process that involves several skills, and readers use them to understand the text. " +
+      "Some words come from French, such as café and résumé, while others come from German, like über. " +
+      "The word for reading in Chinese is 阅读, and in Korean it is 읽기. Los Angeles is a city in the United States.";
+    expect(detectLanguage(article)).toBe("en");
+    expect(usesEnglishLearning(article)).toBe(true);
+  });
+
+  it("recognizes whole French, German, and Spanish paragraphs", () => {
+    expect(detectLanguage("La lecture est une activité qui permet de comprendre un texte écrit.")).toBe("fr");
+    expect(detectLanguage("Lesen ist eine Tätigkeit, bei der man einen geschriebenen Text versteht.")).toBe("de");
+    expect(detectLanguage("La lectura es una actividad que permite comprender un texto escrito.")).toBe("es");
+  });
 });
 
 describe("resolveSourceLanguage", () => {
@@ -50,6 +66,25 @@ describe("resolveSourceLanguage", () => {
 
   it("uses nearby Latin markers when the selected word looks English", () => {
     expect(resolveSourceLanguage("bonjour", "tout le monde")).toBe("fr");
+  });
+
+  it("keeps loanwords and ambiguous words English inside an English sentence", () => {
+    expect(resolveSourceLanguage("café", "She walked into the and ordered a coffee")).toBe("en");
+    expect(resolveSourceLanguage("pour", "You should the water into the glass")).toBe("en");
+    expect(resolveSourceLanguage("die", "", "en")).toBe("en");
+  });
+
+  it("falls back to the page language when the selection has no markers", () => {
+    expect(resolveSourceLanguage("lecture", "", "fr")).toBe("fr");
+    expect(resolveSourceLanguage("文脈", "", "ja")).toBe("ja");
+    expect(resolveSourceLanguage("comprehension", "この を読む", "ja")).toBe("en");
+  });
+});
+
+describe("pageLanguageOf", () => {
+  it("uses the declared page language only when the text is undecided", () => {
+    expect(pageLanguageOf("Lecture rapide", "fr-FR")).toBe("fr");
+    expect(pageLanguageOf("This is an article about reading and the way people learn.", "fr")).toBe("en");
   });
 });
 

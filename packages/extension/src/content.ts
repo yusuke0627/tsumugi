@@ -4,11 +4,13 @@ import {
   alignLemma,
   extractArticleFromDocument,
   isArticlePage,
+  pageLanguageOf,
+  resolveSourceLanguage,
   scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
 import { locateLookup } from "./lookup.js";
-import type { SubtleHint } from "@tsumugi/core";
+import type { LanguageCode, SubtleHint } from "@tsumugi/core";
 import {
   needsModelWait,
   popoverLines,
@@ -23,6 +25,7 @@ const POPOVER_ID = "tsumugi-popover";
 
 const startedAt = Date.now();
 let pageText = "";
+let pageLanguage: LanguageCode | undefined;
 let readableRoot: HTMLElement | null = null;
 let lookupSeq = 0;
 
@@ -32,6 +35,7 @@ async function boot(): Promise<void> {
   if (!document.body) return;
   readableRoot = pickReadableRoot();
   pageText = collectReadableText(readableRoot);
+  pageLanguage = pageLanguageOf(pageText, document.documentElement.lang);
   await persistArticle();
   await applyHints();
   bindInteractions();
@@ -193,14 +197,20 @@ async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promi
   const text = sourceText.trim();
   if (!text) return;
   const seq = ++lookupSeq;
-  const span = locateLookup(pageText, text, nearbyText(anchor));
+  const nearby = nearbyText(anchor);
+  const span = locateLookup(pageText, text, nearby);
   const context = span
     ? surroundingContext(pageText, span.start, span.end)
     : { before: "", after: "" };
+  const languageContext = span
+    ? `${context.before} ${context.after}`
+    : nearby.slice(0, 400);
+  const sourceLang = resolveSourceLanguage(text, languageContext, pageLanguage);
+  const payload = { text, sourceLang, contextBefore: context.before, contextAfter: context.after };
 
   const status = await send<TranslatorStatusResponse>({
     type: "translator-status",
-    payload: { text, contextBefore: context.before, contextAfter: context.after },
+    payload,
   });
   if (seq !== lookupSeq) return;
   if (needsModelWait(status?.availability)) {
@@ -209,7 +219,7 @@ async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promi
 
   const translated = await send<TranslateResponse>({
     type: "translate",
-    payload: { text, contextBefore: context.before, contextAfter: context.after },
+    payload,
   });
   if (seq !== lookupSeq) return;
   if (!translated || translated.failed) {

@@ -1,6 +1,7 @@
+import type { LanguageCode } from "@tsumugi/core";
 import { readChromeTranslatorAvailability, translateWithChrome } from "./translator.js";
 
-chrome.runtime.onMessage.addListener((message: { target?: string; type?: string; payload?: { text?: string; contextBefore?: string; contextAfter?: string } }, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: { target?: string; type?: string; payload?: { text?: string; sourceLang?: LanguageCode; contextBefore?: string; contextAfter?: string } }, _sender, sendResponse) => {
   if (message.target !== "offscreen") return;
   void handleOffscreenMessage(message)
     .then((payload) => sendResponse({ ok: true, payload }))
@@ -13,7 +14,7 @@ chrome.runtime.onMessage.addListener((message: { target?: string; type?: string;
 
 async function handleOffscreenMessage(message: {
   type?: string;
-  payload?: { text?: string; contextBefore?: string; contextAfter?: string };
+  payload?: { text?: string; sourceLang?: LanguageCode; contextBefore?: string; contextAfter?: string };
 }): Promise<unknown> {
   if (message.type === "translator-availability") {
     const text = message.payload?.text?.trim();
@@ -21,6 +22,7 @@ async function handleOffscreenMessage(message: {
       text
         ? {
             text,
+            ...(message.payload?.sourceLang !== undefined ? { sourceLang: message.payload.sourceLang } : {}),
             ...(message.payload?.contextBefore !== undefined
               ? { contextBefore: message.payload.contextBefore }
               : {}),
@@ -37,6 +39,7 @@ async function handleOffscreenMessage(message: {
     if (!text) throw new Error("text is required");
     return translateWithChrome({
       text,
+      ...(message.payload?.sourceLang !== undefined ? { sourceLang: message.payload.sourceLang } : {}),
       ...(message.payload?.contextBefore !== undefined
         ? { contextBefore: message.payload.contextBefore }
         : {}),

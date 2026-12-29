@@ -28,6 +28,7 @@ export {
   detectLanguage,
   dictionarySupports,
   isLanguageCode,
+  pageLanguageOf,
   resolveSourceLanguage,
   targetLanguageFor,
   translationPair,
