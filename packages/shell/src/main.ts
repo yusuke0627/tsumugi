@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pingHealth, resolveConfig, startServer, type StartedServer } from "@tsumugi/server";
 import { shouldBlockRequest } from "./adblock.js";
-import { isAllowedNavigation, resolveAddress } from "./navigate.js";
+import { isAllowedNavigation, isReadableFrameUrl, resolveAddress } from "./navigate.js";
 import {
   extractPdfArticle,
   isPdfUrl,
@@ -191,7 +191,7 @@ async function injectReaderIntoFrame(
   js: string,
 ): Promise<void> {
   if (frame.detached) return;
-  if (!isAllowedNavigation(frame.url) && !isPdfViewerUrl(frame.url)) return;
+  if (!isReadableFrameUrl(frame.url) && !isPdfViewerUrl(frame.url)) return;
   try {
     const already = await frame.executeJavaScript("Boolean(window.__tsumugiReader)", true);
     if (already === true) return;

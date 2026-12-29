@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedNavigation, resolveAddress } from "../src/navigate.js";
+import { isAllowedNavigation, isReadableFrameUrl, resolveAddress } from "../src/navigate.js";
 
 describe("resolveAddress", () => {
   it("keeps http, https, and file URLs", () => {
@@ -20,5 +20,14 @@ describe("resolveAddress", () => {
     expect(resolveAddress("javascript:alert(1)")).toBeUndefined();
     expect(isAllowedNavigation("chrome://extensions")).toBe(false);
     expect(isAllowedNavigation("https://example.com")).toBe(true);
+  });
+
+  it("reads blob frames from http, https, and file pages", () => {
+    expect(isReadableFrameUrl("blob:http://127.0.0.1:8769/article")).toBe(true);
+    expect(isReadableFrameUrl("blob:https://example.com/article")).toBe(true);
+    expect(isReadableFrameUrl("blob:file:///tmp/article")).toBe(true);
+    expect(isReadableFrameUrl("blob:null/article")).toBe(false);
+    expect(isReadableFrameUrl("about:blank")).toBe(false);
+    expect(isAllowedNavigation("blob:http://127.0.0.1:8769/article")).toBe(false);
   });
 });
