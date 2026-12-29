@@ -9,6 +9,7 @@ import {
   surroundingContext,
 } from "@tsumugi/core";
 import type { TsumugiStore } from "./db.js";
+import { renderStudyPackHtml } from "./export-html.js";
 
 const MAX_BODY_BYTES = 1_000_000;
 
@@ -126,6 +127,11 @@ async function handleRequest(
     return;
   }
 
+  if (req.method === "GET" && url.pathname === "/export") {
+    sendHtml(res, 200, renderStudyPackHtml(store.exportPack()));
+    return;
+  }
+
   sendJson(res, 404, { error: "not found" });
 }
 
@@ -139,6 +145,14 @@ function sendJson(res: http.ServerResponse, status: number, payload: unknown): v
   const body = JSON.stringify(payload);
   res.writeHead(status, {
     "content-type": "application/json; charset=utf-8",
+    "content-length": Buffer.byteLength(body),
+  });
+  res.end(body);
+}
+
+function sendHtml(res: http.ServerResponse, status: number, body: string): void {
+  res.writeHead(status, {
+    "content-type": "text/html; charset=utf-8",
     "content-length": Buffer.byteLength(body),
   });
   res.end(body);

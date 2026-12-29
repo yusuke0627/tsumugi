@@ -100,8 +100,104 @@ describe("tsumugi server", () => {
     expect(hints.body.reappearances[0]?.lemma).toBe("context");
 
     const exported = await json(baseUrl, "/v1/export");
+    expect(exported.status).toBe(200);
     expect(exported.body.cards).toHaveLength(1);
     expect(exported.body.cards[0]?.translation).toBe("文脈");
+    expect(exported.body.cards[0]?.lemma).toBe("context");
+    expect(exported.body.cards[0]?.lookupCount).toBeGreaterThan(0);
+    expect(exported.body.cards[0]?.examples[0]?.context).toContain("context");
+
+    const readable = await fetch(`${baseUrl}/export`);
+    const html = await readable.text();
+    expect(readable.status).toBe(200);
+    expect(readable.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(html).toContain("context");
+    expect(html).toContain("文脈");
+    expect(html).toContain(exported.body.cards[0]?.examples[0]?.context);
+    expect(html).toContain(`lookup ${exported.body.cards[0]?.lookupCount} 回`);
+    expect(html).not.toContain("覚えた");
+    expect(html).not.toContain("保存");
+    expect(html).not.toMatch(/<button[\s>]/i);
+  });
+
+  it("keeps JSON export unchanged and renders the same pack as HTML", async () => {
+    const { baseUrl } = await startTestServer();
+
+    await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/html",
+        title: "HTML",
+        body: "A careful reader keeps the original sentence in view while checking a word.",
+      }),
+    });
+    await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/html",
+        sourceText: "careful",
+        translatedText: "注意深い",
+        contextBefore: "A",
+        contextAfter: "reader keeps the original sentence",
+      }),
+    });
+
+    const jsonExport = await fetch(`${baseUrl}/v1/export`, {
+      headers: { accept: "text/html" },
+    });
+    expect(jsonExport.status).toBe(200);
+    expect(jsonExport.headers.get("content-type")).toBe("application/json; charset=utf-8");
+    const pack = (await jsonExport.json()) as {
+      cards: Array<{ lemma: string; translation: string; lookupCount: number; examples: Array<{ context: string }> }>;
+    };
+    expect(pack.cards).toHaveLength(1);
+    expect(pack.cards[0]?.lemma).toBe("careful");
+    expect(pack.cards[0]?.translation).toBe("注意深い");
+
+    const readable = await fetch(`${baseUrl}/export`);
+    const html = await readable.text();
+    expect(html).toContain("careful");
+    expect(html).toContain("注意深い");
+    expect(html).toContain(pack.cards[0]?.examples[0]?.context ?? "");
+    expect(html).toContain(`lookup ${pack.cards[0]?.lookupCount} 回`);
+  });
+
+  it("escapes HTML in the readable pack and shows an empty state", async () => {
+    const { baseUrl } = await startTestServer();
+
+    const empty = await fetch(`${baseUrl}/export`);
+    const emptyHtml = await empty.text();
+    expect(empty.status).toBe(200);
+    expect(emptyHtml).toContain("まだカードがありません。");
+
+    await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/escape",
+        title: "Escape",
+        body: "Readers sometimes meet <script>alert(1)</script> inside a quoted example.",
+      }),
+    });
+    await json(baseUrl, "/v1/translations", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://example.com/escape",
+        sourceText: "script",
+        translatedText: "<b>スクリプト</b>",
+        contextBefore: "meet",
+        contextAfter: "alert(1)",
+      }),
+    });
+
+    const readable = await fetch(`${baseUrl}/export`);
+    const html = await readable.text();
+    expect(html).toContain("&lt;b&gt;スクリプト&lt;/b&gt;");
+    expect(html).not.toContain("<b>スクリプト</b>");
+    expect(html).not.toContain("<script>alert(1)</script>");
   });
 
   it("skips saving and hinting non-article pages, and keeps Wikipedia", async () => {
