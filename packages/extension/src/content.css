@@ -23,3 +23,10 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   pointer-events: none;
 }
+
+#tsumugi-popover .tsumugi-popover-note {
+  display: block;
+  margin-top: 4px;
+  color: rgba(244, 241, 234, 0.72);
+  font-size: 11px;
+}

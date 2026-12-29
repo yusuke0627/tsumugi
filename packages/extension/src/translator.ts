@@ -1,5 +1,6 @@
 import { detectLanguage, tokenizeEnglish } from "@tsumugi/core";
 import { defaultGloss, JA_EN, lookupEntry, pickSense } from "./dictionary.js";
+import type { ChromeTranslatorAvailability } from "./protocol.js";
 import { acceptGloss, askShortSense as defaultAskShortSense } from "./prompt.js";
 import { needsReview, translationsMatch } from "./review.js";
 
@@ -64,15 +65,22 @@ export function resetTranslatorCache(): void {
 export class ChromeTranslatorBackend implements TranslatorBackend {
   readonly name = "chrome-translator" as const;
 
-  async available(): Promise<boolean> {
+  async availability(): Promise<ChromeTranslatorAvailability> {
     const api = getChromeTranslator();
-    if (!api) return false;
+    if (!api) return "unavailable";
     try {
       const status = await api.availability({ sourceLanguage: "en", targetLanguage: "ja" });
-      return status === "available" || status === "downloadable" || status === "downloading";
+      if (status === "available" || status === "downloadable" || status === "downloading") {
+        return status;
+      }
+      return "unavailable";
     } catch {
-      return false;
+      return "unavailable";
     }
+  }
+
+  async available(): Promise<boolean> {
+    return (await this.availability()) !== "unavailable";
   }
 
   async translate(request: TranslateRequest): Promise<TranslateResult> {
@@ -140,6 +148,10 @@ export async function createTranslator(
     if (await backend.available()) return backend;
   }
   return new LocalDictionaryBackend();
+}
+
+export async function readChromeTranslatorAvailability(): Promise<ChromeTranslatorAvailability> {
+  return new ChromeTranslatorBackend().availability();
 }
 
 export async function translateWithChrome(request: TranslateRequest): Promise<TranslateResult> {
