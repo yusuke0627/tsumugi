@@ -1,4 +1,4 @@
-export type LanguageCode = "en" | "ja";
+export type LanguageCode = "en" | "ja" | "zh" | "ko" | "fr" | "de" | "es";
 
 export interface ArticleRecord {
   id: string;

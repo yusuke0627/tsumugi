@@ -46,6 +46,36 @@ describe("translateText", () => {
     expect(result.text).toBe("理解");
   });
 
+  it("asks Chrome Translator for the detected pair", async () => {
+    const seen: Array<{ sourceLanguage: string; targetLanguage: string }> = [];
+    (globalThis as { Translator: unknown }).Translator = {
+      availability: async (options: { sourceLanguage: string; targetLanguage: string }) => {
+        seen.push(options);
+        return "available";
+      },
+      create: async (options: { sourceLanguage: string; targetLanguage: string }) => {
+        seen.push(options);
+        return {
+          translate: async () => "世界",
+        };
+      },
+    };
+
+    const result = await translateText({ text: "这个世界" });
+    expect(result.backend).toBe("chrome-translator");
+    expect(result.sourceLang).toBe("zh");
+    expect(result.targetLang).toBe("ja");
+    expect(result.text).toBe("世界");
+    expect(seen).toEqual([
+      { sourceLanguage: "zh", targetLanguage: "ja" },
+      { sourceLanguage: "zh", targetLanguage: "ja" },
+    ]);
+  });
+
+  it("does not fall back to the original text when a non-dictionary pair cannot translate", async () => {
+    await expect(translateText({ text: "这个世界" })).rejects.toThrow(/unavailable/i);
+  });
+
   it("reviews a dictionary fallback translation for a single English word", async () => {
     (globalThis as { Translator: unknown }).Translator = {
       availability: async () => "available",

@@ -55,10 +55,6 @@ export function isImportantTerm(term: string): boolean {
   return true;
 }
 
-export function detectLanguage(text: string): "en" | "ja" {
-  return /[\u3040-\u30ff\u3400-\u9fff]/.test(text) ? "ja" : "en";
-}
-
 export function collectCandidateLemmas(text: string): string[] {
   const lemmas = new Set<string>();
   for (const token of tokenizeEnglish(text)) {

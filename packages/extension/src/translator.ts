@@ -1,4 +1,10 @@
-import { detectLanguage, tokenizeEnglish } from "@tsumugi/core";
+import {
+  dictionarySupports,
+  targetLanguageFor,
+  tokenizeEnglish,
+  translationPair,
+  type LanguageCode,
+} from "@tsumugi/core";
 import { defaultGloss, JA_EN, lookupEntry, pickSense } from "./dictionary.js";
 import type { ChromeTranslatorAvailability } from "./protocol.js";
 import { acceptGloss, askShortSense as defaultAskShortSense } from "./prompt.js";
@@ -6,8 +12,8 @@ import { needsReview, translationsMatch } from "./review.js";
 
 export interface TranslateRequest {
   text: string;
-  sourceLang?: "en" | "ja";
-  targetLang?: "en" | "ja";
+  sourceLang?: LanguageCode;
+  targetLang?: LanguageCode;
   contextBefore?: string;
   contextAfter?: string;
 }
@@ -15,20 +21,32 @@ export interface TranslateRequest {
 export type AskShortSense = (input: {
   term: string;
   sentence: string;
-  sourceLang: "en" | "ja";
-  targetLang: "en" | "ja";
+  sourceLang: LanguageCode;
+  targetLang: LanguageCode;
 }) => Promise<string | undefined>;
 
 export interface TranslateResult {
   text: string;
-  sourceLang: "en" | "ja";
-  targetLang: "en" | "ja";
+  sourceLang: LanguageCode;
+  targetLang: LanguageCode;
   backend: "chrome-translator" | "local-dictionary";
+}
+
+export class TranslationUnavailableError extends Error {
+  readonly sourceLang: LanguageCode;
+  readonly targetLang: LanguageCode;
+
+  constructor(sourceLang: LanguageCode, targetLang: LanguageCode) {
+    super("Translation unavailable");
+    this.name = "TranslationUnavailableError";
+    this.sourceLang = sourceLang;
+    this.targetLang = targetLang;
+  }
 }
 
 export interface TranslatorBackend {
   readonly name: TranslateResult["backend"];
-  available(): Promise<boolean>;
+  available(request?: TranslateRequest): Promise<boolean>;
   translate(request: TranslateRequest): Promise<TranslateResult>;
 }
 
@@ -48,9 +66,11 @@ function getChromeTranslator(): ChromeTranslatorStatic | undefined {
   return candidate;
 }
 
-function languagePair(request: TranslateRequest): { sourceLang: "en" | "ja"; targetLang: "en" | "ja" } {
-  const sourceLang = request.sourceLang ?? detectLanguage(request.text);
-  const targetLang = request.targetLang ?? (sourceLang === "en" ? "ja" : "en");
+export function languagePair(request: TranslateRequest): { sourceLang: LanguageCode; targetLang: LanguageCode } {
+  const context = [request.contextBefore, request.contextAfter].filter(Boolean).join(" ");
+  const detected = translationPair(request.text, context);
+  const sourceLang = request.sourceLang ?? detected.sourceLang;
+  const targetLang = request.targetLang ?? targetLanguageFor(sourceLang);
   return { sourceLang, targetLang };
 }
 
@@ -65,11 +85,12 @@ export function resetTranslatorCache(): void {
 export class ChromeTranslatorBackend implements TranslatorBackend {
   readonly name = "chrome-translator" as const;
 
-  async availability(): Promise<ChromeTranslatorAvailability> {
+  async availability(request?: TranslateRequest): Promise<ChromeTranslatorAvailability> {
     const api = getChromeTranslator();
     if (!api) return "unavailable";
+    const { sourceLang, targetLang } = languagePair(request ?? { text: "context" });
     try {
-      const status = await api.availability({ sourceLanguage: "en", targetLanguage: "ja" });
+      const status = await api.availability({ sourceLanguage: sourceLang, targetLanguage: targetLang });
       if (status === "available" || status === "downloadable" || status === "downloading") {
         return status;
       }
@@ -79,8 +100,8 @@ export class ChromeTranslatorBackend implements TranslatorBackend {
     }
   }
 
-  async available(): Promise<boolean> {
-    return (await this.availability()) !== "unavailable";
+  async available(request?: TranslateRequest): Promise<boolean> {
+    return (await this.availability(request)) !== "unavailable";
   }
 
   async translate(request: TranslateRequest): Promise<TranslateResult> {
@@ -107,12 +128,16 @@ export class ChromeTranslatorBackend implements TranslatorBackend {
 export class LocalDictionaryBackend implements TranslatorBackend {
   readonly name = "local-dictionary" as const;
 
-  async available(): Promise<boolean> {
-    return true;
+  async available(request?: TranslateRequest): Promise<boolean> {
+    if (!request) return true;
+    return dictionarySupports(languagePair(request).sourceLang);
   }
 
   async translate(request: TranslateRequest): Promise<TranslateResult> {
     const { sourceLang, targetLang } = languagePair(request);
+    if (!dictionarySupports(sourceLang)) {
+      throw new TranslationUnavailableError(sourceLang, targetLang);
+    }
     const text = sourceLang === "en" ? translateEnglish(request.text) : translateJapanese(request.text);
     return { text, sourceLang, targetLang, backend: this.name };
   }
@@ -150,13 +175,15 @@ export async function createTranslator(
   return new LocalDictionaryBackend();
 }
 
-export async function readChromeTranslatorAvailability(): Promise<ChromeTranslatorAvailability> {
-  return new ChromeTranslatorBackend().availability();
+export async function readChromeTranslatorAvailability(
+  request?: TranslateRequest,
+): Promise<ChromeTranslatorAvailability> {
+  return new ChromeTranslatorBackend().availability(request);
 }
 
 export async function translateWithChrome(request: TranslateRequest): Promise<TranslateResult> {
   const chrome = new ChromeTranslatorBackend();
-  if (!(await chrome.available())) {
+  if (!(await chrome.available(request))) {
     throw new Error("Translator API unavailable");
   }
   return chrome.translate(request);
@@ -167,12 +194,16 @@ export async function translateText(
   backends: TranslatorBackend[] = [new ChromeTranslatorBackend(), new LocalDictionaryBackend()],
 ): Promise<TranslateResult> {
   for (const backend of backends) {
-    if (!(await backend.available())) continue;
+    if (!(await backend.available(request))) continue;
     try {
       return await reviewTranslation(await backend.translate(request), request);
     } catch {
       // Try the next backend when on-device translation cannot start or fails.
     }
+  }
+  const pair = languagePair(request);
+  if (!dictionarySupports(pair.sourceLang)) {
+    throw new TranslationUnavailableError(pair.sourceLang, pair.targetLang);
   }
   return reviewTranslation(await new LocalDictionaryBackend().translate(request), request);
 }
@@ -182,6 +213,7 @@ export async function reviewTranslation(
   request: TranslateRequest,
   askShortSense: AskShortSense = defaultAskShortSense,
 ): Promise<TranslateResult> {
+  if (!dictionarySupports(initial.sourceLang)) return initial;
   if (!needsReview(request.text, initial.text, initial.sourceLang)) return initial;
 
   const sentence = [request.contextBefore, request.text, request.contextAfter]

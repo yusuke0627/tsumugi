@@ -1,6 +1,6 @@
 import { readChromeTranslatorAvailability, translateWithChrome } from "./translator.js";
 
-chrome.runtime.onMessage.addListener((message: { target?: string; type?: string; payload?: { text?: string } }, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: { target?: string; type?: string; payload?: { text?: string; contextBefore?: string; contextAfter?: string } }, _sender, sendResponse) => {
   if (message.target !== "offscreen") return;
   void handleOffscreenMessage(message)
     .then((payload) => sendResponse({ ok: true, payload }))
@@ -13,16 +13,37 @@ chrome.runtime.onMessage.addListener((message: { target?: string; type?: string;
 
 async function handleOffscreenMessage(message: {
   type?: string;
-  payload?: { text?: string };
+  payload?: { text?: string; contextBefore?: string; contextAfter?: string };
 }): Promise<unknown> {
   if (message.type === "translator-availability") {
-    const availability = await readChromeTranslatorAvailability();
+    const text = message.payload?.text?.trim();
+    const availability = await readChromeTranslatorAvailability(
+      text
+        ? {
+            text,
+            ...(message.payload?.contextBefore !== undefined
+              ? { contextBefore: message.payload.contextBefore }
+              : {}),
+            ...(message.payload?.contextAfter !== undefined
+              ? { contextAfter: message.payload.contextAfter }
+              : {}),
+          }
+        : undefined,
+    );
     return { available: availability !== "unavailable", availability };
   }
   if (message.type === "translate") {
     const text = message.payload?.text?.trim();
     if (!text) throw new Error("text is required");
-    return translateWithChrome({ text });
+    return translateWithChrome({
+      text,
+      ...(message.payload?.contextBefore !== undefined
+        ? { contextBefore: message.payload.contextBefore }
+        : {}),
+      ...(message.payload?.contextAfter !== undefined
+        ? { contextAfter: message.payload.contextAfter }
+        : {}),
+    });
   }
   throw new Error("unsupported offscreen message");
 }

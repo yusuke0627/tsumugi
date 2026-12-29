@@ -2,11 +2,15 @@ import http from "node:http";
 import {
   cleanArticleText,
   collectCandidateLemmas,
-  detectLanguage,
   isArticlePage,
+  isLanguageCode,
+  resolveSourceLanguage,
+  targetLanguageFor,
+  usesEnglishLearning,
   matchReappearances,
   selectSubtleHints,
   surroundingContext,
+  type LanguageCode,
 } from "@tsumugi/core";
 import type { TsumugiStore } from "./db.js";
 import { renderStudyPackHtml } from "./export-html.js";
@@ -54,7 +58,9 @@ async function handleRequest(
       return;
     }
     const article = store.saveArticle({ url: articleUrl, title, body: text, dwellMs });
-    store.recordEncounters(articleUrl, collectCandidateLemmas(text), text.slice(0, 240));
+    if (usesEnglishLearning(text)) {
+      store.recordEncounters(articleUrl, collectCandidateLemmas(text), text.slice(0, 240));
+    }
     sendJson(res, 200, { article });
     return;
   }
@@ -69,10 +75,12 @@ async function handleRequest(
     const sourceText = requiredString(body, "sourceText");
     const translatedText = requiredString(body, "translatedText");
     const pageUrl = requiredString(body, "url");
-    const sourceLang = optionalLang(body, "sourceLang") ?? detectLanguage(sourceText);
-    const targetLang = optionalLang(body, "targetLang") ?? (sourceLang === "en" ? "ja" : "en");
     const contextBefore = optionalString(body, "contextBefore") ?? "";
     const contextAfter = optionalString(body, "contextAfter") ?? "";
+    const sourceLang =
+      optionalLang(body, "sourceLang") ??
+      resolveSourceLanguage(sourceText, [contextBefore, contextAfter].filter(Boolean).join(" "));
+    const targetLang = optionalLang(body, "targetLang") ?? targetLanguageFor(sourceLang);
     const log = store.saveTranslation({
       url: pageUrl,
       sourceText,
@@ -101,7 +109,7 @@ async function handleRequest(
     const body = await readJson(req);
     const pageUrl = requiredString(body, "url");
     const text = requiredString(body, "text");
-    if (!isArticlePage({ url: pageUrl, body: text })) {
+    if (!isArticlePage({ url: pageUrl, body: text }) || !usesEnglishLearning(text)) {
       sendJson(res, 200, { hints: [], reappearances: [] });
       return;
     }
@@ -204,7 +212,7 @@ function optionalNumber(body: Record<string, unknown>, key: string): number | un
   return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-function optionalLang(body: Record<string, unknown>, key: string): "en" | "ja" | undefined {
+function optionalLang(body: Record<string, unknown>, key: string): LanguageCode | undefined {
   const value = body[key];
-  return value === "en" || value === "ja" ? value : undefined;
+  return isLanguageCode(value) ? value : undefined;
 }

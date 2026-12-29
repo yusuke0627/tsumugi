@@ -198,7 +198,10 @@ async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promi
     ? surroundingContext(pageText, span.start, span.end)
     : { before: "", after: "" };
 
-  const status = await send<TranslatorStatusResponse>({ type: "translator-status" });
+  const status = await send<TranslatorStatusResponse>({
+    type: "translator-status",
+    payload: { text, contextBefore: context.before, contextAfter: context.after },
+  });
   if (seq !== lookupSeq) return;
   if (needsModelWait(status?.availability)) {
     showPopover({ kind: "waiting" }, anchor);
@@ -209,8 +212,8 @@ async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promi
     payload: { text, contextBefore: context.before, contextAfter: context.after },
   });
   if (seq !== lookupSeq) return;
-  if (!translated) {
-    hidePopover();
+  if (!translated || translated.failed) {
+    showPopover({ kind: "failed" }, anchor);
     return;
   }
 

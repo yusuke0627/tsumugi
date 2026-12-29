@@ -8,6 +8,8 @@ import {
 import {
   ChromeTranslatorBackend,
   LocalDictionaryBackend,
+  TranslationUnavailableError,
+  languagePair,
   readChromeTranslatorAvailability,
   reviewTranslation,
   type TranslateResult,
@@ -47,7 +49,6 @@ async function handleMessage(message: RuntimeRequest): Promise<unknown> {
     case "recent-translations":
       return serverJson("/v1/translations?limit=8");
     case "translate": {
-      const initial = await translateWithFallback(message.payload.text);
       const request = {
         text: message.payload.text,
         ...(message.payload.contextBefore !== undefined
@@ -57,43 +58,73 @@ async function handleMessage(message: RuntimeRequest): Promise<unknown> {
           ? { contextAfter: message.payload.contextAfter }
           : {}),
       };
-      const result = await reviewTranslation(initial, request);
-      await chrome.storage.local.set({ lastTranslatorBackend: result.backend });
-      return result;
+      try {
+        const initial = await translateWithFallback(request);
+        const result = await reviewTranslation(initial, request);
+        await chrome.storage.local.set({ lastTranslatorBackend: result.backend });
+        return result;
+      } catch (error) {
+        if (error instanceof TranslationUnavailableError) {
+          return { failed: true, sourceLang: error.sourceLang, targetLang: error.targetLang };
+        }
+        const pair = languagePair(request);
+        return { failed: true, sourceLang: pair.sourceLang, targetLang: pair.targetLang };
+      }
     }
     case "translator-status":
-      return probeTranslatorStatus();
+      return probeTranslatorStatus(message.payload);
     default:
       throw new Error("unsupported message");
   }
 }
 
-async function translateWithFallback(text: string): Promise<TranslateResult> {
+async function translateWithFallback(request: {
+  text: string;
+  contextBefore?: string;
+  contextAfter?: string;
+}): Promise<TranslateResult> {
   const chromeBackend = new ChromeTranslatorBackend();
-  if (await chromeBackend.available()) {
+  if (await chromeBackend.available(request)) {
     try {
-      return await chromeBackend.translate({ text });
+      return await chromeBackend.translate(request);
     } catch {
       // Fall through to the offscreen document or local dictionary.
     }
   }
 
   try {
-    const offscreen = await sendOffscreen<TranslateResult>({ type: "translate", payload: { text } });
+    const offscreen = await sendOffscreen<TranslateResult>({ type: "translate", payload: request });
     if (offscreen?.backend === "chrome-translator") return offscreen;
   } catch {
     // Fall through to the local dictionary.
   }
 
-  return new LocalDictionaryBackend().translate({ text });
+  const dictionary = new LocalDictionaryBackend();
+  if (await dictionary.available(request)) {
+    return dictionary.translate(request);
+  }
+  const pair = languagePair(request);
+  throw new TranslationUnavailableError(pair.sourceLang, pair.targetLang);
 }
 
-async function probeTranslatorStatus(): Promise<{
+async function probeTranslatorStatus(payload?: {
+  text?: string;
+  contextBefore?: string;
+  contextAfter?: string;
+}): Promise<{
   backend: TranslateBackendName;
   ready: boolean;
   availability: ChromeTranslatorAvailability;
 }> {
-  const localAvailability = await readChromeTranslatorAvailability();
+  const text = payload?.text?.trim();
+  const request = text
+    ? {
+        text,
+        ...(payload?.contextBefore !== undefined ? { contextBefore: payload.contextBefore } : {}),
+        ...(payload?.contextAfter !== undefined ? { contextAfter: payload.contextAfter } : {}),
+      }
+    : undefined;
+  const localAvailability = await readChromeTranslatorAvailability(request);
   if (localAvailability !== "unavailable") {
     return { backend: "chrome-translator", ready: true, availability: localAvailability };
   }
@@ -101,7 +132,7 @@ async function probeTranslatorStatus(): Promise<{
     const offscreen = await sendOffscreen<{
       available: boolean;
       availability: ChromeTranslatorAvailability;
-    }>({ type: "translator-availability" });
+    }>({ type: "translator-availability", ...(request ? { payload: request } : {}) });
     if (offscreen?.available) {
       return {
         backend: "chrome-translator",
@@ -110,12 +141,19 @@ async function probeTranslatorStatus(): Promise<{
       };
     }
   } catch {
-    // Dictionary fallback is always ready.
+    // Fall through to dictionary availability for this pair.
   }
-  return { backend: "local-dictionary", ready: true, availability: "unavailable" };
+  const dictionary = new LocalDictionaryBackend();
+  if (await dictionary.available(request)) {
+    return { backend: "local-dictionary", ready: true, availability: "unavailable" };
+  }
+  return { backend: "local-dictionary", ready: false, availability: "unavailable" };
 }
 
-async function sendOffscreen<T>(message: { type: string; payload?: { text: string } }): Promise<T | undefined> {
+async function sendOffscreen<T>(message: {
+  type: string;
+  payload?: { text: string; contextBefore?: string; contextAfter?: string };
+}): Promise<T | undefined> {
   await setupOffscreenDocument();
   const response = (await chrome.runtime.sendMessage({ ...message, target: "offscreen" })) as
     | { ok: true; payload: T }

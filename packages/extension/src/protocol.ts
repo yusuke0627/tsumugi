@@ -1,3 +1,5 @@
+import type { LanguageCode } from "@tsumugi/core";
+
 export const SERVER_ORIGIN = "http://127.0.0.1:17321";
 export const NATIVE_HOST_NAME = "dev.tsumugi.server";
 
@@ -18,8 +20,8 @@ export type RuntimeRequest =
         url: string;
         sourceText: string;
         translatedText: string;
-        sourceLang: "en" | "ja";
-        targetLang: "en" | "ja";
+        sourceLang: LanguageCode;
+        targetLang: LanguageCode;
         contextBefore: string;
         contextAfter: string;
       };
@@ -27,7 +29,10 @@ export type RuntimeRequest =
   | { type: "page-hints"; payload: { url: string; text: string } }
   | { type: "recent-translations" }
   | { type: "translate"; payload: { text: string; contextBefore?: string; contextAfter?: string } }
-  | { type: "translator-status" };
+  | {
+      type: "translator-status";
+      payload?: { text?: string; contextBefore?: string; contextAfter?: string };
+    };
 
 export interface HealthResponse {
   ok: boolean;
@@ -48,9 +53,16 @@ export interface TranslatorStatusResponse {
   availability: ChromeTranslatorAvailability;
 }
 
-export interface TranslateResponse {
-  text: string;
-  sourceLang: "en" | "ja";
-  targetLang: "en" | "ja";
-  backend: TranslateBackendName;
-}
+export type TranslateResponse =
+  | {
+      failed?: false;
+      text: string;
+      sourceLang: LanguageCode;
+      targetLang: LanguageCode;
+      backend: TranslateBackendName;
+    }
+  | {
+      failed: true;
+      sourceLang: LanguageCode;
+      targetLang: LanguageCode;
+    };
