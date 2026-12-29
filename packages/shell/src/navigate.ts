@@ -37,6 +37,7 @@ export function isAllowedNavigation(url: string): boolean {
 
 export function isReadableFrameUrl(url: string): boolean {
   if (isAllowedNavigation(url)) return true;
+  if (url === "about:srcdoc") return true;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "blob:") return false;

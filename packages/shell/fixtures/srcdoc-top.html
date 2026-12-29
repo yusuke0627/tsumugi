@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Outer page with srcdoc article iframe</title>
+  </head>
+  <body>
+    <p>This outer page holds a srcdoc frame.</p>
+    <iframe
+      title="article"
+      width="800"
+      height="400"
+      srcdoc="<!doctype html>
+<html lang='en'>
+  <body>
+    <article>
+      <h1>Reading locally</h1>
+      <p>
+        Reading is the process of taking in the sense of letters or symbols.
+        Comprehension is the ability to understand what the text means.
+        A reader who pauses on a difficult word still wants the page to stay calm.
+      </p>
+      <p>
+        This fixture is long enough to count as an article body for tsumugi.
+        The shell should inject the same quiet translation used by the extension.
+      </p>
+    </article>
+  </body>
+</html>"
+    ></iframe>
+  </body>
+</html>
