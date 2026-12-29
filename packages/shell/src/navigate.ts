@@ -35,6 +35,20 @@ export function isAllowedNavigation(url: string): boolean {
   }
 }
 
+export function isReadableFrameUrl(url: string): boolean {
+  if (isAllowedNavigation(url)) return true;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== "blob:") return false;
+    if (parsed.origin !== "null") {
+      return ALLOWED_PROTOCOLS.has(new URL(parsed.origin).protocol);
+    }
+    return /^(https?|file):/i.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+}
+
 function allowedUrl(value: string): string | undefined {
   try {
     const url = new URL(value);
