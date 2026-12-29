@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { extractArticleFromHtml, exportStudyPack, htmlToText } from "../src/index.ts";
+import {
+  extractArticleFromDocument,
+  extractArticleFromHtml,
+  exportStudyPack,
+  htmlToText,
+} from "../src/index.ts";
 
 describe("htmlToText", () => {
   it("strips scripts and tags", () => {
@@ -44,6 +49,63 @@ describe("extractArticleFromHtml", () => {
     expect(article.body).not.toContain("Home About Login");
     expect(article.body).not.toContain("Related links");
     expect(article.body).not.toContain("Privacy Terms");
+  });
+});
+
+const WIKIPEDIA_DIRTY_BODY = `Jump to content
+From Wikipedia, the free encyclopedia
+.mw-parser-output .hatnote{font-style:italic}.mw-parser-output div.hatnote{padding-left:1.6em;margin-bottom:0.5em}@media print{body.ns-0 .mw-parser-output .hatnote{display:none!important}}For the town in England, see Reading, Berkshire.
+Reading is the process of taking in the sense of letters or symbols.[edit]
+For educators and researchers, reading is a multifaceted cognitive process that involves word recognition, comprehension, fluency, and motivation.`;
+
+const CLEAN_ARTICLE_BODY =
+  "Readers stay immersed when tools stay quiet. Language acquisition depends on repeated exposure to meaningful vocabulary in context.";
+
+const LIST_PAGE_BODY = `How to meal prep on Sunday
+Spend two hours cooking once so weekday dinners stay simple.
+
+The cheapest way to fly
+Book midweek flights and skip the airport meal markup.`;
+
+describe("saved article text", () => {
+  it("drops Wikipedia skip links, edit links, and leftover CSS from a dirty body", () => {
+    const article = extractArticleFromDocument({
+      url: "https://en.wikipedia.org/wiki/Reading",
+      title: "Reading - Wikipedia",
+      bodyText: WIKIPEDIA_DIRTY_BODY,
+    });
+
+    expect(article.body).not.toContain("Jump to content");
+    expect(article.body).not.toContain("[edit]");
+    expect(article.body).not.toContain(".mw-parser-output");
+    expect(article.body).not.toContain("font-style:italic");
+    expect(article.body).toContain("Reading is the process of taking in the sense of letters or symbols.");
+    expect(article.body).toContain(
+      "For educators and researchers, reading is a multifaceted cognitive process that involves word recognition, comprehension, fluency, and motivation.",
+    );
+  });
+
+  it("keeps a clean article body intact", () => {
+    const article = extractArticleFromDocument({
+      url: "https://example.com/essay",
+      title: "Sample essay",
+      bodyText: CLEAN_ARTICLE_BODY,
+    });
+
+    expect(article.body).toBe(CLEAN_ARTICLE_BODY);
+  });
+
+  it("keeps list-page headings with the following sentence", () => {
+    const article = extractArticleFromDocument({
+      url: "https://lifehacker.com/",
+      title: "Lifehacker",
+      bodyText: LIST_PAGE_BODY,
+    });
+
+    expect(article.body).toContain("How to meal prep on Sunday");
+    expect(article.body).toContain("Spend two hours cooking once so weekday dinners stay simple.");
+    expect(article.body).toContain("The cheapest way to fly");
+    expect(article.body).toContain("Book midweek flights and skip the airport meal markup.");
   });
 });
 
@@ -278,5 +340,41 @@ describe("exportStudyPack", () => {
 
     expect(pack.cards[0]?.context).toContain("Our team of experts spend");
     expect(pack.cards[0]?.context).not.toContain("expert researchers");
+  });
+
+  it("uses a list-page heading plus the following sentence as the example", () => {
+    const pack = exportStudyPack(
+      [
+        {
+          id: "a1",
+          url: "https://lifehacker.com/",
+          title: "Lifehacker",
+          body: LIST_PAGE_BODY,
+          visitedAt: "2026-12-26T03:09:13.894Z",
+          dwellMs: 800,
+        },
+      ],
+      [
+        {
+          id: "t1",
+          url: "https://lifehacker.com/",
+          sourceText: "weekday",
+          translatedText: "平日",
+          sourceLang: "en",
+          targetLang: "ja",
+          lemma: "weekday",
+          contextBefore: "cooking once so",
+          contextAfter: "dinners stay simple.",
+          createdAt: "2026-12-26T03:09:13.894Z",
+        },
+      ],
+      "2026-12-27T00:00:00.000Z",
+    );
+
+    expect(pack.cards[0]?.examples[0]?.context).toContain("How to meal prep on Sunday");
+    expect(pack.cards[0]?.examples[0]?.context).toContain(
+      "Spend two hours cooking once so weekday dinners stay simple.",
+    );
+    expect(pack.cards[0]?.examples[0]?.context).not.toContain("The cheapest way to fly");
   });
 });

@@ -34,6 +34,7 @@ export {
   CHROME_SELECTOR,
   READABLE_SELECTORS,
   decodeHtmlEntities,
+  cleanArticleText,
   extractArticleFromDocument,
   extractArticleFromHtml,
   htmlToText,

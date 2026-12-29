@@ -21,7 +21,7 @@ export const READABLE_SELECTORS = [
 ] as const;
 
 export const CHROME_SELECTOR =
-  "nav, header, footer, aside, [role='navigation'], [role='banner'], [role='contentinfo'], [role='complementary'], form, iframe, noscript, #mw-navigation, #mw-panel, .sidebar, .navbox, .mw-editsection";
+  "nav, header, footer, aside, [role='navigation'], [role='banner'], [role='contentinfo'], [role='complementary'], form, iframe, noscript, style, script, svg, #mw-navigation, #mw-panel, .sidebar, .navbox, .mw-editsection, .mw-jump-link, .mw-jump";
 
 const CHROME_TAGS = ["nav", "header", "footer", "aside", "form", "iframe", "noscript", "svg", "script", "style"];
 
@@ -105,7 +105,7 @@ export function pickBestReadableText(candidates: readonly string[]): string {
   let best = "";
   let bestScore = -1;
   for (const candidate of candidates) {
-    const text = htmlToText(stripChromeHtml(candidate));
+    const text = cleanArticleText(htmlToText(stripChromeHtml(candidate)));
     const score = scoreReadableText(text);
     if (score > bestScore) {
       best = text;
@@ -136,6 +136,80 @@ export function extractArticleFromDocument(input: {
   return {
     url: input.url,
     title: input.title.trim() || input.url,
-    body: input.bodyText.replace(/\s+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim(),
+    body: cleanArticleText(input.bodyText),
   };
+}
+
+export function cleanArticleText(text: string): string {
+  return stripCssFragments(text)
+    .replace(/\bJump to (?:content|navigation|search)\b/gi, " ")
+    .replace(/\s*\[edit(?:\s+source)?\]/gi, "")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\s+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+function stripCssFragments(text: string): string {
+  let result = "";
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("{", index);
+    if (open === -1) {
+      result += text.slice(index);
+      break;
+    }
+    const close = findMatchingBrace(text, open);
+    const block = close === -1 ? "" : text.slice(open, close + 1);
+    if (close === -1 || !looksLikeCssBlock(block)) {
+      result += text.slice(index, open + 1);
+      index = open + 1;
+      continue;
+    }
+    const selectorStart = findCssSelectorStart(text, index, open);
+    result += text.slice(index, selectorStart);
+    index = close + 1;
+  }
+  return result;
+}
+
+function findMatchingBrace(text: string, open: number): number {
+  let depth = 0;
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === "{") depth += 1;
+    else if (text[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return i;
+    }
+  }
+  return -1;
+}
+
+function looksLikeCssBlock(block: string): boolean {
+  return /:[^;{}]+;/.test(block) || /:[^;{}]+}/.test(block);
+}
+
+function findCssSelectorStart(text: string, from: number, open: number): number {
+  let start = open;
+  while (start > from && isCssSelectorChar(text[start - 1] ?? "")) {
+    start -= 1;
+  }
+  const span = text.slice(start, open);
+  const marker = span.search(/[@.#[:]/);
+  if (marker === -1) return open;
+  let selectorStart = start + marker;
+  const element = text.slice(from, selectorStart).match(/(?:^|[^A-Za-z])((?:html|body)\b)\s*$/i);
+  if (element?.[1]) selectorStart -= element[1].length;
+  const selector = text.slice(selectorStart, open).trim();
+  return looksLikeCssSelector(selector) ? selectorStart : open;
+}
+
+function isCssSelectorChar(value: string): boolean {
+  return /[@.#:\w[\]"'=\-*+~>, \t():]/.test(value);
+}
+
+function looksLikeCssSelector(selector: string): boolean {
+  return Boolean(selector) && /[.#:@\[]/.test(selector) && /^[@.#:\w[\]"'=\-*+~>, \t():]+$/.test(selector);
 }
