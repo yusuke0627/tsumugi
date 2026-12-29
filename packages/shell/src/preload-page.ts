@@ -1,4 +1,5 @@
-import { contextBridge, ipcRenderer } from "electron";
+import { contextBridge, ipcRenderer, webFrame } from "electron";
+import { canvasPageSource } from "./canvas-page.js";
 
 const listeners: Array<(message: { type?: string }) => void> = [];
 
@@ -18,3 +19,5 @@ contextBridge.exposeInMainWorld("tsumugiRuntime", {
 contextBridge.exposeInMainWorld("tsumugiPdf", {
   document: () => ipcRenderer.invoke("shell-pdf-document"),
 });
+
+void webFrame.executeJavaScript(canvasPageSource());

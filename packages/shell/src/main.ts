@@ -301,7 +301,13 @@ async function runVerify(): Promise<void> {
       const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
       for (const frame of frames) {
         const hasNeedle = await frame
-          .executeJavaScript(`(document.body?.innerText ?? "").includes(${JSON.stringify(needle)})`)
+          .executeJavaScript(
+            `(() => {
+              const needle = ${JSON.stringify(needle)};
+              if ((document.body?.innerText ?? "").includes(needle)) return true;
+              return (window.__tsumugiCanvasRuns ?? []).some((run) => String(run.text ?? "").includes(needle));
+            })()`,
+          )
           .catch(() => false);
         if (hasNeedle !== true) continue;
         const ready = await frame
@@ -315,6 +321,7 @@ async function runVerify(): Promise<void> {
       const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
       for (const frame of frames) {
         await frame.executeJavaScript(selectWordScript(needle), true).catch(() => false);
+        await frame.executeJavaScript(clickCanvasWordScript(needle), true).catch(() => false);
         const text = await frame
           .executeJavaScript("document.getElementById('tsumugi-popover')?.innerText ?? ''")
           .catch(() => "");
@@ -363,6 +370,26 @@ async function runVerify(): Promise<void> {
     console.error(JSON.stringify({ ok: false, error: messageText, url: currentPageUrl() }));
     app.exit(1);
   }
+}
+
+function clickCanvasWordScript(word: string): string {
+  return `(() => {
+    const needle = ${JSON.stringify(word)};
+    const runs = window.__tsumugiCanvasRuns ?? [];
+    const run = runs.find((item) => String(item.text ?? "").includes(needle));
+    const canvas = run?.canvas;
+    if (!run || !(canvas instanceof HTMLCanvasElement)) return false;
+    const rect = canvas.getBoundingClientRect();
+    const ctx = canvas.getContext("2d");
+    if (!ctx || rect.width === 0 || rect.height === 0) return false;
+    const prefix = run.text.slice(0, run.text.indexOf(needle));
+    const start = run.x + ctx.measureText(prefix).width;
+    const width = ctx.measureText(needle).width;
+    const clientX = rect.left + ((start + width / 2) / canvas.width) * rect.width;
+    const clientY = rect.top + ((run.y - run.height / 2) / canvas.height) * rect.height;
+    canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX, clientY }));
+    return true;
+  })()`;
 }
 
 function selectWordScript(word: string): string {
