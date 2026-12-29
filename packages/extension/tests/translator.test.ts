@@ -3,6 +3,7 @@ import {
   ChromeTranslatorBackend,
   LocalDictionaryBackend,
   createTranslator,
+  readChromeTranslatorAvailability,
   resetTranslatorCache,
   translateText,
 } from "../src/translator.ts";
@@ -90,5 +91,20 @@ describe("ChromeTranslatorBackend", () => {
   it("reports unavailable when the API is missing", async () => {
     const backend = new ChromeTranslatorBackend();
     expect(await backend.available()).toBe(false);
+    expect(await readChromeTranslatorAvailability()).toBe("unavailable");
+  });
+
+  it("reports downloadable and downloading so the popover can wait", async () => {
+    (globalThis as { Translator: unknown }).Translator = {
+      availability: async () => "downloadable",
+      create: async () => ({ translate: async (text: string) => text }),
+    };
+    expect(await readChromeTranslatorAvailability()).toBe("downloadable");
+
+    (globalThis as { Translator: unknown }).Translator = {
+      availability: async () => "downloading",
+      create: async () => ({ translate: async (text: string) => text }),
+    };
+    expect(await readChromeTranslatorAvailability()).toBe("downloading");
   });
 });

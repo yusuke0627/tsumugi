@@ -1,7 +1,14 @@
-import { NATIVE_HOST_NAME, SERVER_ORIGIN, type RuntimeRequest, type TranslateBackendName } from "./protocol.js";
+import {
+  NATIVE_HOST_NAME,
+  SERVER_ORIGIN,
+  type ChromeTranslatorAvailability,
+  type RuntimeRequest,
+  type TranslateBackendName,
+} from "./protocol.js";
 import {
   ChromeTranslatorBackend,
   LocalDictionaryBackend,
+  readChromeTranslatorAvailability,
   reviewTranslation,
   type TranslateResult,
 } from "./translator.js";
@@ -81,17 +88,31 @@ async function translateWithFallback(text: string): Promise<TranslateResult> {
   return new LocalDictionaryBackend().translate({ text });
 }
 
-async function probeTranslatorStatus(): Promise<{ backend: TranslateBackendName; ready: boolean }> {
-  if (await new ChromeTranslatorBackend().available()) {
-    return { backend: "chrome-translator", ready: true };
+async function probeTranslatorStatus(): Promise<{
+  backend: TranslateBackendName;
+  ready: boolean;
+  availability: ChromeTranslatorAvailability;
+}> {
+  const localAvailability = await readChromeTranslatorAvailability();
+  if (localAvailability !== "unavailable") {
+    return { backend: "chrome-translator", ready: true, availability: localAvailability };
   }
   try {
-    const offscreen = await sendOffscreen<{ available: boolean }>({ type: "translator-availability" });
-    if (offscreen?.available) return { backend: "chrome-translator", ready: true };
+    const offscreen = await sendOffscreen<{
+      available: boolean;
+      availability: ChromeTranslatorAvailability;
+    }>({ type: "translator-availability" });
+    if (offscreen?.available) {
+      return {
+        backend: "chrome-translator",
+        ready: true,
+        availability: offscreen.availability,
+      };
+    }
   } catch {
     // Dictionary fallback is always ready.
   }
-  return { backend: "local-dictionary", ready: true };
+  return { backend: "local-dictionary", ready: true, availability: "unavailable" };
 }
 
 async function sendOffscreen<T>(message: { type: string; payload?: { text: string } }): Promise<T | undefined> {

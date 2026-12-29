@@ -3,6 +3,12 @@ export const NATIVE_HOST_NAME = "dev.tsumugi.server";
 
 export type TranslateBackendName = "chrome-translator" | "local-dictionary";
 
+export type ChromeTranslatorAvailability =
+  | "unavailable"
+  | "downloadable"
+  | "downloading"
+  | "available";
+
 export type RuntimeRequest =
   | { type: "health" }
   | { type: "save-article"; payload: { url: string; title: string; body: string; dwellMs: number } }
@@ -39,4 +45,12 @@ export interface RecentTranslationsResponse {
 export interface TranslatorStatusResponse {
   backend: TranslateBackendName;
   ready: boolean;
+  availability: ChromeTranslatorAvailability;
+}
+
+export interface TranslateResponse {
+  text: string;
+  sourceLang: "en" | "ja";
+  targetLang: "en" | "ja";
+  backend: TranslateBackendName;
 }

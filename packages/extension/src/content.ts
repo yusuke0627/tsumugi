@@ -9,7 +9,13 @@ import {
 } from "@tsumugi/core";
 import { locateLookup } from "./lookup.js";
 import type { SubtleHint } from "@tsumugi/core";
-import type { RuntimeRequest } from "./protocol.js";
+import {
+  needsModelWait,
+  popoverLines,
+  popoverViewForResult,
+  type PopoverView,
+} from "./popover.js";
+import type { RuntimeRequest, TranslateResponse, TranslatorStatusResponse } from "./protocol.js";
 
 const HINT_CLASS = "tsumugi-hint";
 const REAPPEAR_CLASS = "tsumugi-reappear";
@@ -18,6 +24,7 @@ const POPOVER_ID = "tsumugi-popover";
 const startedAt = Date.now();
 let pageText = "";
 let readableRoot: HTMLElement | null = null;
+let lookupSeq = 0;
 
 void boot();
 
@@ -185,18 +192,29 @@ function bindInteractions(): void {
 async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promise<void> {
   const text = sourceText.trim();
   if (!text) return;
+  const seq = ++lookupSeq;
   const span = locateLookup(pageText, text, nearbyText(anchor));
   const context = span
     ? surroundingContext(pageText, span.start, span.end)
     : { before: "", after: "" };
 
-  const translated = await send<{ text: string; sourceLang: "en" | "ja"; targetLang: "en" | "ja" }>({
+  const status = await send<TranslatorStatusResponse>({ type: "translator-status" });
+  if (seq !== lookupSeq) return;
+  if (needsModelWait(status?.availability)) {
+    showPopover({ kind: "waiting" }, anchor);
+  }
+
+  const translated = await send<TranslateResponse>({
     type: "translate",
     payload: { text, contextBefore: context.before, contextAfter: context.after },
   });
-  if (!translated) return;
+  if (seq !== lookupSeq) return;
+  if (!translated) {
+    hidePopover();
+    return;
+  }
 
-  showPopover(translated.text, anchor);
+  showPopover(popoverViewForResult(translated), anchor);
   await send({
     type: "save-translation",
     payload: {
@@ -211,11 +229,18 @@ async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promi
   });
 }
 
-function showPopover(text: string, anchor?: HTMLElement): void {
+function showPopover(view: PopoverView, anchor?: HTMLElement): void {
   hidePopover();
   const popover = document.createElement("div");
   popover.id = POPOVER_ID;
-  popover.textContent = text;
+  const lines = popoverLines(view);
+  popover.textContent = lines.text;
+  if (lines.note) {
+    const note = document.createElement("span");
+    note.className = "tsumugi-popover-note";
+    note.textContent = lines.note;
+    popover.append(note);
+  }
   document.body.append(popover);
 
   const rect = anchor?.getBoundingClientRect() ?? selectionRect();

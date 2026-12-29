@@ -1,4 +1,4 @@
-import { ChromeTranslatorBackend, translateWithChrome } from "./translator.js";
+import { readChromeTranslatorAvailability, translateWithChrome } from "./translator.js";
 
 chrome.runtime.onMessage.addListener((message: { target?: string; type?: string; payload?: { text?: string } }, _sender, sendResponse) => {
   if (message.target !== "offscreen") return;
@@ -16,7 +16,8 @@ async function handleOffscreenMessage(message: {
   payload?: { text?: string };
 }): Promise<unknown> {
   if (message.type === "translator-availability") {
-    return { available: await new ChromeTranslatorBackend().available() };
+    const availability = await readChromeTranslatorAvailability();
+    return { available: availability !== "unavailable", availability };
   }
   if (message.type === "translate") {
     const text = message.payload?.text?.trim();
