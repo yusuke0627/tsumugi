@@ -238,6 +238,39 @@ describe("tsumugi server", () => {
     expect(store.listArticles().some((article) => article.url.includes("google.com/search"))).toBe(true);
   });
 
+  it("cleans leftover Wikipedia chrome before saving and leaves older stored bodies unchanged until the next save", async () => {
+    const { baseUrl, store } = await startTestServer();
+    const dirtyBody = `Jump to content
+.mw-parser-output .hatnote{font-style:italic}Reading is the process of taking in the sense of letters or symbols.[edit]
+For educators and researchers, reading is a multifaceted cognitive process that involves word recognition, comprehension, fluency, and motivation.`;
+
+    store.saveArticle({
+      url: "https://en.wikipedia.org/wiki/Literacy",
+      title: "Literacy - Wikipedia",
+      body: "Jump to content Literacy is the ability to read and write in a language.",
+    });
+
+    const saved = await json(baseUrl, "/v1/articles", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        url: "https://en.wikipedia.org/wiki/Reading",
+        title: "Reading - Wikipedia",
+        body: dirtyBody,
+      }),
+    });
+
+    expect(saved.status).toBe(200);
+    expect(saved.body.article.body).not.toContain("Jump to content");
+    expect(saved.body.article.body).not.toContain("[edit]");
+    expect(saved.body.article.body).not.toContain(".mw-parser-output");
+    expect(saved.body.article.body).toContain("Reading is the process of taking in the sense of letters or symbols.");
+
+    const listed = await json(baseUrl, "/v1/articles");
+    const literacy = listed.body.articles.find((article: { url: string }) => article.url.includes("Literacy"));
+    expect(literacy?.body).toContain("Jump to content");
+  });
+
   it("treats an already listening tsumugi server as healthy", async () => {
     const port = await unusedPort();
     const dbPath = path.join(os.tmpdir(), `tsumugi-listen-${port}.sqlite`);

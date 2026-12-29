@@ -1,5 +1,6 @@
 import http from "node:http";
 import {
+  cleanArticleText,
   collectCandidateLemmas,
   detectLanguage,
   isArticlePage,
@@ -45,7 +46,7 @@ async function handleRequest(
     const body = await readJson(req);
     const articleUrl = requiredString(body, "url");
     const title = requiredString(body, "title");
-    const text = requiredString(body, "body");
+    const text = cleanArticleText(requiredString(body, "body"));
     const dwellMs = optionalNumber(body, "dwellMs") ?? 0;
     if (!isArticlePage({ url: articleUrl, title, body: text })) {
       sendJson(res, 200, { skipped: true });

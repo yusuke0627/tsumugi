@@ -203,7 +203,21 @@ function sentenceAround(text: string, start: number, end: number): string {
   const relativeEnd = after.search(/[.!?\n]/);
   const from = nearest ? nearest.at + nearest.skip : 0;
   const to = relativeEnd === -1 ? text.length : end + relativeEnd + (after[relativeEnd] === "\n" ? 0 : 1);
-  return cleanStudyContext(text.slice(from, to));
+  const sentence = cleanStudyContext(text.slice(from, to));
+  const heading = headingBefore(text, from);
+  if (!heading) return sentence;
+  const combined = cleanStudyContext(`${heading} ${sentence}`);
+  return combined.length <= MAX_EXAMPLE_CHARS ? combined : sentence;
+}
+
+function headingBefore(text: string, sentenceStart: number): string | undefined {
+  const before = text.slice(0, sentenceStart).replace(/[ \t]+$/g, "").replace(/\n+$/g, "");
+  if (!before) return undefined;
+  const line = before.slice(before.lastIndexOf("\n") + 1).trim();
+  if (!line || /[.!?]$/.test(line)) return undefined;
+  if (line.length < 8 || line.length > 90) return undefined;
+  if (!/[A-Za-z]/.test(line)) return undefined;
+  return line;
 }
 
 function expandToWord(text: string, start: number, end: number): { start: number; end: number } {
