@@ -7,14 +7,16 @@
   "workspaces": [
     "packages/core",
     "packages/server",
-    "packages/extension"
+    "packages/extension",
+    "packages/shell"
   ],
   "scripts": {
-    "build": "npm run build -w @tsumugi/core && npm run build -w @tsumugi/server && npm run build -w @tsumugi/extension",
-    "typecheck": "npm run typecheck -w @tsumugi/core && npm run typecheck -w @tsumugi/server && npm run typecheck -w @tsumugi/extension",
+    "build": "npm run build -w @tsumugi/core && npm run build -w @tsumugi/server && npm run build -w @tsumugi/extension && npm run build -w @tsumugi/shell",
+    "typecheck": "npm run typecheck -w @tsumugi/core && npm run typecheck -w @tsumugi/server && npm run typecheck -w @tsumugi/extension && npm run typecheck -w @tsumugi/shell",
     "test": "vitest run",
     "test:watch": "vitest",
     "dev:server": "npm run dev -w @tsumugi/server",
+    "dev:shell": "npm run build && npm run start -w @tsumugi/shell",
     "setup:local": "node scripts/setup-local.mjs"
   },
   "engines": {
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@types/chrome": "^0.0.287",
     "@types/node": "^22.13.0",
+    "electron": "^45.8.2",
     "esbuild": "^0.25.0",
     "tsx": "^4.19.3",
     "typescript": "^5.7.3",

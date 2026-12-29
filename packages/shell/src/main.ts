@@ -1,0 +1,243 @@
+import { app, BrowserWindow, WebContentsView, ipcMain } from "electron";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { pingHealth, resolveConfig, startServer, type StartedServer } from "@tsumugi/server";
+import { isAllowedNavigation, resolveAddress } from "./navigate.js";
+import { handleShellMessage, shellServerOrigin } from "./runtime.js";
+import type { RuntimeRequest } from "../../extension/src/protocol.js";
+
+const TOOLBAR_HEIGHT = 52;
+const root = path.dirname(fileURLToPath(import.meta.url));
+const extensionDist = path.resolve(root, "../../extension/dist");
+
+let win: BrowserWindow | undefined;
+let chromeView: WebContentsView | undefined;
+let pageView: WebContentsView | undefined;
+let started: StartedServer | undefined;
+
+async function boot(): Promise<void> {
+  started = await startServer(resolveConfig());
+  createWindow();
+  if (process.env.TSUMUGI_SHELL_VERIFY === "1") {
+    await runVerify();
+  }
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1100,
+    height: 760,
+    minWidth: 720,
+    minHeight: 480,
+    title: "tsumugi",
+    backgroundColor: "#f6f3ec",
+    show: process.env.TSUMUGI_SHELL_VERIFY !== "1",
+  });
+
+  chromeView = new WebContentsView({
+    webPreferences: {
+      preload: path.join(root, "preload-chrome.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  pageView = new WebContentsView({
+    webPreferences: {
+      preload: path.join(root, "preload-page.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  win.contentView.addChildView(chromeView);
+  win.contentView.addChildView(pageView);
+  layout();
+  win.on("resize", layout);
+
+  const page = pageView.webContents;
+  page.setWindowOpenHandler(() => ({ action: "deny" }));
+  page.on("will-navigate", (event, url) => {
+    if (!isAllowedNavigation(url) && url !== "about:blank") event.preventDefault();
+  });
+  page.on("did-navigate", () => {
+    void publishState();
+  });
+  page.on("did-navigate-in-page", () => {
+    void publishState();
+  });
+  page.on("did-finish-load", () => {
+    void injectReader().then(() => publishState());
+  });
+  page.on("before-input-event", (event, input) => {
+    if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "t") {
+      event.preventDefault();
+      page.send("tsumugi-page-message", { type: "translate-selection" });
+    }
+  });
+
+  void chromeView.webContents.loadFile(path.join(root, "chrome.html"));
+  void page.loadFile(path.join(root, "start.html"));
+}
+
+function layout(): void {
+  if (!win || !chromeView || !pageView) return;
+  const size = win.getContentSize();
+  const width = size[0] ?? 0;
+  const height = size[1] ?? 0;
+  chromeView.setBounds({ x: 0, y: 0, width, height: TOOLBAR_HEIGHT });
+  pageView.setBounds({ x: 0, y: TOOLBAR_HEIGHT, width, height: Math.max(0, height - TOOLBAR_HEIGHT) });
+}
+
+async function injectReader(): Promise<void> {
+  if (!pageView) return;
+  const url = pageView.webContents.getURL();
+  if (!isAllowedNavigation(url)) return;
+  const already = await pageView.webContents.executeJavaScript("Boolean(window.__tsumugiReader)", true);
+  if (already === true) return;
+  const css = await readFile(path.join(extensionDist, "content.css"), "utf8");
+  const js = await readFile(path.join(extensionDist, "content.js"), "utf8");
+  await pageView.webContents.insertCSS(css);
+  await pageView.webContents.executeJavaScript(js, true);
+  await pageView.webContents.executeJavaScript("window.__tsumugiReader = true", true);
+}
+
+async function publishState(): Promise<void> {
+  if (!chromeView || !pageView) return;
+  const origin = shellServerOrigin();
+  chromeView.webContents.send("shell-state", {
+    url: pageView.webContents.getURL(),
+    title: pageView.webContents.getTitle(),
+    canGoBack: pageView.webContents.navigationHistory.canGoBack(),
+    canGoForward: pageView.webContents.navigationHistory.canGoForward(),
+    serverOk: await pingHealth(origin),
+  });
+}
+
+function bindIpc(): void {
+  ipcMain.handle("tsumugi-runtime", async (_event, message: RuntimeRequest) => {
+    try {
+      const payload = await handleShellMessage(message);
+      return { ok: true, payload };
+    } catch (error) {
+      const messageText = error instanceof Error ? error.message : "unknown error";
+      return { ok: false, error: messageText };
+    }
+  });
+
+  ipcMain.handle("shell-navigate", async (_event, input: string) => {
+    const url = resolveAddress(String(input ?? ""));
+    if (!url || !pageView) return false;
+    await pageView.webContents.loadURL(url);
+    return true;
+  });
+  ipcMain.handle("shell-back", () => {
+    pageView?.webContents.navigationHistory.goBack();
+  });
+  ipcMain.handle("shell-forward", () => {
+    pageView?.webContents.navigationHistory.goForward();
+  });
+  ipcMain.handle("shell-reload", () => {
+    pageView?.webContents.reload();
+  });
+  ipcMain.handle("shell-state", async () => {
+    const origin = shellServerOrigin();
+    return {
+      url: pageView?.webContents.getURL() ?? "",
+      title: pageView?.webContents.getTitle() ?? "tsumugi",
+      canGoBack: pageView?.webContents.navigationHistory.canGoBack() ?? false,
+      canGoForward: pageView?.webContents.navigationHistory.canGoForward() ?? false,
+      serverOk: await pingHealth(origin),
+    };
+  });
+}
+
+async function runVerify(): Promise<void> {
+  const target = process.env.TSUMUGI_SHELL_VERIFY_URL;
+  const needle = process.env.TSUMUGI_SHELL_VERIFY_WORD ?? "comprehension";
+  if (!pageView || !target) {
+    console.error(JSON.stringify({ ok: false, error: "missing verify url" }));
+    app.exit(1);
+    return;
+  }
+
+  try {
+    await pageView.webContents.loadURL(target);
+    await waitFor(async () => {
+      const ready = await pageView?.webContents.executeJavaScript(
+        "Boolean(window.tsumugiRuntime && window.__tsumugiReader)",
+      );
+      return ready === true;
+    });
+    const popover = await waitFor(async () => {
+      await pageView?.webContents.executeJavaScript(selectWordScript(needle), true);
+      const text = await pageView?.webContents.executeJavaScript(
+        "document.getElementById('tsumugi-popover')?.innerText ?? ''",
+      );
+      return typeof text === "string" && text.trim() ? text : undefined;
+    }, 15000);
+    const saveButtons = await pageView.webContents.executeJavaScript(
+      "[...document.querySelectorAll('button, a')].filter((node) => /保存|覚えた/.test(node.textContent ?? '')).length",
+    );
+    console.log(
+      JSON.stringify({
+        ok: true,
+        url: pageView.webContents.getURL(),
+        popover,
+        saveButtons,
+      }),
+    );
+    app.exit(0);
+  } catch (error) {
+    const messageText = error instanceof Error ? error.message : "verify failed";
+    console.error(JSON.stringify({ ok: false, error: messageText, url: pageView.webContents.getURL() }));
+    app.exit(1);
+  }
+}
+
+function selectWordScript(word: string): string {
+  return `(() => {
+    const needle = ${JSON.stringify(word)};
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const value = node.nodeValue ?? "";
+      const index = value.indexOf(needle);
+      if (index < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, index);
+      range.setEnd(node, index + needle.length);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+      return true;
+    }
+    return false;
+  })()`;
+}
+
+async function waitFor<T>(probe: () => Promise<T | undefined | false>, timeoutMs = 8000): Promise<T> {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    const value = await probe();
+    if (value) return value;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error("timed out");
+}
+
+app.whenReady().then(() => {
+  bindIpc();
+  return boot();
+});
+
+app.on("window-all-closed", () => {
+  if (started && !started.alreadyRunning) {
+    started.server?.close();
+    started.store?.close();
+  }
+  app.quit();
+});
