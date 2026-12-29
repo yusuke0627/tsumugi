@@ -102,8 +102,9 @@ function createWindow(): void {
   page.on("before-input-event", (event, input) => {
     if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "t") {
       event.preventDefault();
-      const frame = page.focusedFrame ?? page.mainFrame;
-      frame.send("tsumugi-page-message", { type: "translate-selection" });
+      for (const frame of page.mainFrame.framesInSubtree) {
+        frame.send("tsumugi-page-message", { type: "translate-selection" });
+      }
     }
   });
 
@@ -195,6 +196,17 @@ async function injectReaderIntoFrame(
   try {
     const already = await frame.executeJavaScript("Boolean(window.__tsumugiReader)", true);
     if (already === true) return;
+    await frame.executeJavaScript(
+      `(() => {
+        if (window.tsumugiRuntime) return;
+        try {
+          if (window.parent && window.parent !== window && window.parent.tsumugiRuntime) {
+            window.tsumugiRuntime = window.parent.tsumugiRuntime;
+          }
+        } catch {}
+      })()`,
+      true,
+    );
     await frame.executeJavaScript(
       `(() => {
         const style = document.createElement("style");

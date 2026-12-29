@@ -27,8 +27,9 @@ describe("resolveAddress", () => {
     expect(isReadableFrameUrl("blob:https://example.com/article")).toBe(true);
     expect(isReadableFrameUrl("blob:file:///tmp/article")).toBe(true);
     expect(isReadableFrameUrl("blob:null/article")).toBe(false);
-    expect(isReadableFrameUrl("about:blank")).toBe(false);
+    expect(isReadableFrameUrl("about:blank")).toBe(true);
     expect(isReadableFrameUrl("about:srcdoc")).toBe(true);
+    expect(isAllowedNavigation("about:blank")).toBe(false);
     expect(isAllowedNavigation("about:srcdoc")).toBe(false);
     expect(isAllowedNavigation("blob:http://127.0.0.1:8769/article")).toBe(false);
   });
