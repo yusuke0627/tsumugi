@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import {
   exportStudyPack,
+  isArticlePage,
   normalizeTerm,
   type ArticleRecord,
   type StudyPack,
@@ -173,7 +174,8 @@ export class TsumugiStore {
   }
 
   exportPack(): StudyPack {
-    return exportStudyPack(this.listArticles(), this.listTranslations(10_000), new Date().toISOString(), this.listVocab());
+    const articles = this.listArticles().filter((article) => isArticlePage(article));
+    return exportStudyPack(articles, this.listTranslations(10_000), new Date().toISOString(), this.listVocab());
   }
 
   private upsertVocab(input: {
