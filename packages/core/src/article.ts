@@ -96,7 +96,7 @@ function collectHtmlCandidates(html: string): string[] {
 }
 
 export function scoreReadableText(text: string): number {
-  const words = text.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g) ?? [];
+  const words = text.match(/[A-Za-z]+(?:['’][A-Za-z]+)?/g) ?? [];
   const paragraphs = text.split(/\n{2,}/).filter((part) => part.trim().length >= 40).length;
   return text.length + words.length * 4 + paragraphs * 40;
 }

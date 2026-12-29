@@ -12,22 +12,27 @@ export function findOccurrences(text: string, lemma: string): TextSpan[] {
   const normalizedLemma = normalizeTerm(lemma);
   if (!normalizedLemma) return [];
 
+  const folded = foldApostrophes(text);
   const pattern = normalizedLemma
     .split(" ")
     .map((part) => escapeRegExp(part))
     .join("\\s+");
   const re = new RegExp(`\\b${pattern}\\b`, "gi");
   const hits: TextSpan[] = [];
-  for (const match of text.matchAll(re)) {
+  for (const match of folded.matchAll(re)) {
     if (match.index === undefined) continue;
     hits.push({
       start: match.index,
       end: match.index + match[0].length,
-      surface: match[0],
+      surface: text.slice(match.index, match.index + match[0].length),
       lemma: normalizedLemma,
     });
   }
   return hits;
+}
+
+function foldApostrophes(text: string): string {
+  return text.replace(/[\u2018\u2019\u02BC]/g, "'");
 }
 
 export function matchReappearances(
@@ -97,7 +102,7 @@ export function selectSubtleHints(
 
 function collectImportantSpans(text: string): TextSpan[] {
   const spans: TextSpan[] = [];
-  const re = /\b[A-Za-z]+(?:'[A-Za-z]+)?\b/g;
+  const re = /\b[A-Za-z]+(?:['’][A-Za-z]+)?\b/g;
   for (const match of text.matchAll(re)) {
     if (match.index === undefined) continue;
     const lemma = normalizeTerm(match[0]);
@@ -116,8 +121,26 @@ export function surroundingContext(text: string, start: number, end: number, rad
   before: string;
   after: string;
 } {
+  const from = snapStart(text, Math.max(0, start - radius), start);
+  const to = snapEnd(text, end, Math.min(text.length, end + radius));
   return {
-    before: text.slice(Math.max(0, start - radius), start).trim(),
-    after: text.slice(end, Math.min(text.length, end + radius)).trim(),
+    before: text.slice(from, start).trim(),
+    after: text.slice(end, to).trim(),
   };
+}
+
+function snapStart(text: string, from: number, limit: number): number {
+  if (from <= 0) return 0;
+  if (from >= limit) return from;
+  if (/\s/.test(text[from] ?? "") || /\s/.test(text[from - 1] ?? "")) return from;
+  const nextSpace = text.slice(from, limit).search(/\s/);
+  return nextSpace === -1 ? from : from + nextSpace + 1;
+}
+
+function snapEnd(text: string, from: number, to: number): number {
+  if (to >= text.length) return text.length;
+  if (to <= from) return to;
+  if (/\s/.test(text[to - 1] ?? "") || /\s/.test(text[to] ?? "")) return to;
+  const prevSpace = text.slice(from, to).search(/\s\S*$/);
+  return prevSpace === -1 ? to : from + prevSpace;
 }

@@ -15,6 +15,7 @@ describe("normalizeTerm", () => {
 
   it("keeps inner apostrophes and collapses whitespace", () => {
     expect(normalizeTerm("Don't   stop")).toBe("don't stop");
+    expect(normalizeTerm("world’s")).toBe("world's");
   });
 });
 
@@ -27,6 +28,7 @@ describe("tokenizeEnglish", () => {
       "then",
       "pause",
     ]);
+    expect(tokenizeEnglish("the world’s guide")).toEqual(["the", "world’s", "guide"]);
   });
 });
 

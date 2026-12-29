@@ -54,6 +54,12 @@ export interface ExtractedArticle {
   body: string;
 }
 
+export interface StudyExample {
+  context: string;
+  url: string;
+  createdAt: string;
+}
+
 export interface StudyCard {
   lemma: string;
   surface: string;
@@ -61,6 +67,11 @@ export interface StudyCard {
   context: string;
   url: string;
   createdAt: string;
+  lookupCount: number;
+  encounterCount: number;
+  firstSeenAt: string;
+  lastSeenAt: string;
+  examples: StudyExample[];
 }
 
 export interface StudyPack {

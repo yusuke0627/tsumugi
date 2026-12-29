@@ -2,6 +2,7 @@ import {
   CHROME_SELECTOR,
   READABLE_SELECTORS,
   extractArticleFromDocument,
+  findOccurrences,
   scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
@@ -112,7 +113,7 @@ function wrapHintsInTextNode(node: Text, hints: Map<string, SubtleHint>): void {
   const value = node.nodeValue ?? "";
   const matches: Array<{ start: number; end: number; hint: SubtleHint }> = [];
   for (const hint of hints.values()) {
-    const re = new RegExp(`\\b${escapeRegExp(hint.lemma)}\\b`, "gi");
+    const re = new RegExp(`\\b${escapeRegExp(hint.lemma).replace(/'/g, "['’]")}\\b`, "gi");
     for (const match of value.matchAll(re)) {
       if (match.index === undefined) continue;
       matches.push({ start: match.index, end: match.index + match[0].length, hint });
@@ -186,11 +187,10 @@ async function translateAndShow(sourceText: string, anchor?: HTMLElement): Promi
   });
   if (!translated) return;
 
-  const index = pageText.toLowerCase().indexOf(text.toLowerCase());
-  const context =
-    index >= 0
-      ? surroundingContext(pageText, index, index + text.length)
-      : { before: "", after: "" };
+  const span = locateLookup(pageText, text);
+  const context = span
+    ? surroundingContext(pageText, span.start, span.end)
+    : { before: "", after: "" };
 
   showPopover(translated.text, anchor);
   await send({
@@ -243,6 +243,20 @@ async function send<T>(message: RuntimeRequest): Promise<T | undefined> {
   } catch {
     return undefined;
   }
+}
+
+function locateLookup(text: string, selected: string): { start: number; end: number } | undefined {
+  const wholeWord = findOccurrences(text, selected)[0];
+  if (wholeWord) return { start: wholeWord.start, end: wholeWord.end };
+
+  const index = text.toLowerCase().indexOf(selected.toLowerCase());
+  if (index < 0) return undefined;
+
+  let start = index;
+  let end = index + selected.length;
+  while (start > 0 && /[A-Za-z'’]/.test(text[start - 1] ?? "")) start -= 1;
+  while (end < text.length && /[A-Za-z'’]/.test(text[end] ?? "")) end += 1;
+  return { start, end };
 }
 
 function escapeRegExp(value: string): string {
