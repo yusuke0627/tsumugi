@@ -100,6 +100,8 @@ npm run typecheck
 npm test
 ```
 
+PR と `main` では、GitHub Actions が同じ順で `npm ci`、`npm run build`、`npm run typecheck`、`npm test` を回します。Node.js は 22 系です。
+
 ## 導入手順
 
 1. 一度だけローカル常駐を入れます。ログイン時にサーバーが起き、拡張が使われたときにも起動を試みます。
