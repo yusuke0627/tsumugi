@@ -6,9 +6,9 @@ import {
   isArticlePage,
   pageLanguageOf,
   resolveSourceLanguage,
-  scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
+import { pickReadableRegion } from "./readable-root.js";
 import { matchesAltLetter } from "./shortcut.js";
 import { locateLookup } from "./lookup.js";
 import type { LanguageCode, SubtleHint } from "@tsumugi/core";
@@ -56,24 +56,13 @@ async function boot(): Promise<void> {
 }
 
 function pickReadableRoot(): HTMLElement {
-  const candidates = new Set<HTMLElement>();
+  const candidates: HTMLElement[] = [];
   for (const selector of READABLE_SELECTORS) {
     document.querySelectorAll(selector).forEach((node) => {
-      if (node instanceof HTMLElement) candidates.add(node);
+      if (node instanceof HTMLElement) candidates.push(node);
     });
   }
-  candidates.add(document.body);
-
-  let best = document.body;
-  let bestScore = -1;
-  for (const candidate of candidates) {
-    const score = scoreReadableText(collectReadableText(candidate));
-    if (score > bestScore) {
-      best = candidate;
-      bestScore = score;
-    }
-  }
-  return best;
+  return pickReadableRegion(candidates, collectReadableText, document.body);
 }
 
 function collectReadableText(root: HTMLElement = readableRoot ?? document.body): string {
