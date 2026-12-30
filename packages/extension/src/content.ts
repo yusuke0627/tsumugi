@@ -24,6 +24,7 @@ import {
   shouldTranslateBlockText,
   skipParallelReading,
   skipParallelReference,
+  skipParallelCategory,
   type ParallelMode,
 } from "./parallel.js";
 import type { RuntimeRequest, TranslateResponse, TranslatorStatusResponse } from "./protocol.js";
@@ -349,6 +350,7 @@ function collectParallelBlocks(): HTMLElement[] {
     if (!(node instanceof HTMLElement)) return;
     if (node.closest(`#${POPOVER_ID}, .${PARALLEL_CLASS}, ${CHROME_SELECTOR}`)) return;
     if (skipParallelReference(node)) return;
+    if (skipParallelCategory(node)) return;
     if (node.querySelector(PARALLEL_BLOCK_SELECTOR)) return;
     blocks.push(node);
   });
