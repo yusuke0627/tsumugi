@@ -29,6 +29,7 @@ import {
   skipParallelSpoken,
   skipParallelHidden,
   skipParallelTag,
+  skipParallelButton,
   type ParallelMode,
 } from "./parallel.js";
 import type { RuntimeRequest, TranslateResponse, TranslatorStatusResponse } from "./protocol.js";
@@ -359,6 +360,7 @@ function collectParallelBlocks(): HTMLElement[] {
     if (skipParallelSpoken(node)) return;
     if (skipParallelHidden(node)) return;
     if (skipParallelTag(node)) return;
+    if (skipParallelButton(node)) return;
     if (node.querySelector(PARALLEL_BLOCK_SELECTOR)) return;
     blocks.push(node);
   });

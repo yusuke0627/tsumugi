@@ -5,6 +5,7 @@ export const PARALLEL_CATEGORY_SELECTOR = "#catlinks";
 export const PARALLEL_INFOBOX_SELECTOR = ".infobox";
 export const PARALLEL_SPOKEN_SELECTOR = ".spoken-wikipedia";
 export const PARALLEL_TAG_SELECTOR = "a[rel~='tag']";
+export const PARALLEL_BUTTON_SELECTOR = "button";
 
 export type ParallelMode = "off" | "showing";
 
@@ -55,4 +56,8 @@ export function skipParallelTag(node: {
   querySelector?(selector: string): unknown;
 }): boolean {
   return Boolean(node.closest(PARALLEL_TAG_SELECTOR) || node.querySelector?.(PARALLEL_TAG_SELECTOR));
+}
+
+export function skipParallelButton(node: { closest(selector: string): unknown }): boolean {
+  return Boolean(node.closest(PARALLEL_BUTTON_SELECTOR));
 }
