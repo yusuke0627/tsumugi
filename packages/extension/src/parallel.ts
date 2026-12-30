@@ -4,6 +4,7 @@ export const PARALLEL_REFERENCE_SELECTOR = ".reflist, .mw-references-wrap, ol.re
 export const PARALLEL_CATEGORY_SELECTOR = "#catlinks";
 export const PARALLEL_INFOBOX_SELECTOR = ".infobox";
 export const PARALLEL_SPOKEN_SELECTOR = ".spoken-wikipedia";
+export const PARALLEL_TAG_SELECTOR = "a[rel~='tag']";
 
 export type ParallelMode = "off" | "showing";
 
@@ -47,4 +48,11 @@ export function skipParallelHidden(node: {
     return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
   }
   return false;
+}
+
+export function skipParallelTag(node: {
+  closest(selector: string): unknown;
+  querySelector?(selector: string): unknown;
+}): boolean {
+  return Boolean(node.closest(PARALLEL_TAG_SELECTOR) || node.querySelector?.(PARALLEL_TAG_SELECTOR));
 }
