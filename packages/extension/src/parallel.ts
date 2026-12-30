@@ -7,9 +7,7 @@ export function skipParallelReading(url: string): boolean {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.replace(/^www\./, "").toLowerCase();
-    if (host === "docs.google.com") return true;
-    const base = parsed.pathname.split("/").pop() ?? "";
-    return base === "pdf.html";
+    return host === "docs.google.com";
   } catch {
     return false;
   }

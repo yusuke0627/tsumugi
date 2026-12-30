@@ -9,8 +9,12 @@ describe("parallel reading", () => {
     );
   });
 
-  it("skips PDF viewer pages and Google Docs", () => {
-    expect(skipParallelReading("file:///Users/arakaki/dev/tsumugi/packages/shell/dist/pdf.html")).toBe(true);
+  it("keeps PDF viewer pages in scope and skips Google Docs", () => {
+    expect(
+      skipParallelReading(
+        "file:///Users/arakaki/dev/tsumugi/packages/shell/dist/pdf.html?src=file%3A%2F%2F%2FUsers%2Farakaki%2Fdev%2Ftsumugi%2Fpackages%2Fshell%2Ffixtures%2Fsample.pdf",
+      ),
+    ).toBe(false);
     expect(skipParallelReading("https://docs.google.com/document/d/abc/edit")).toBe(true);
   });
 
