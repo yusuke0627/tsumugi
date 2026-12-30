@@ -5,6 +5,7 @@ import {
   skipParallelReference,
   skipParallelCategory,
   skipParallelInfobox,
+  skipParallelSpoken,
 } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
@@ -73,5 +74,20 @@ describe("parallel reading", () => {
     };
     expect(skipParallelInfobox(infoboxItem)).toBe(true);
     expect(skipParallelInfobox(articleParagraph)).toBe(false);
+  });
+
+  it("skips blocks inside a Wikipedia spoken-article box", () => {
+    const spokenItem = {
+      closest(selector: string) {
+        return selector.includes(".spoken-wikipedia") ? {} : null;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+    };
+    expect(skipParallelSpoken(spokenItem)).toBe(true);
+    expect(skipParallelSpoken(articleParagraph)).toBe(false);
   });
 });

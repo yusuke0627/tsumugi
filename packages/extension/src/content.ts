@@ -26,6 +26,7 @@ import {
   skipParallelReference,
   skipParallelCategory,
   skipParallelInfobox,
+  skipParallelSpoken,
   type ParallelMode,
 } from "./parallel.js";
 import type { RuntimeRequest, TranslateResponse, TranslatorStatusResponse } from "./protocol.js";
@@ -353,6 +354,7 @@ function collectParallelBlocks(): HTMLElement[] {
     if (skipParallelReference(node)) return;
     if (skipParallelCategory(node)) return;
     if (skipParallelInfobox(node)) return;
+    if (skipParallelSpoken(node)) return;
     if (node.querySelector(PARALLEL_BLOCK_SELECTOR)) return;
     blocks.push(node);
   });
