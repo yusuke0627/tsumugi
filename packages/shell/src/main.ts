@@ -106,6 +106,12 @@ function createWindow(): void {
         frame.send("tsumugi-page-message", { type: "translate-selection" });
       }
     }
+    if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "p") {
+      event.preventDefault();
+      for (const frame of page.mainFrame.framesInSubtree) {
+        frame.send("tsumugi-page-message", { type: "toggle-parallel-reading" });
+      }
+    }
   });
 
   void chromeView.webContents.loadFile(path.join(root, "chrome.html"));
@@ -316,7 +322,32 @@ async function runVerify(): Promise<void> {
         if (ready === true) return true;
       }
       return false;
-    }, 15000);
+    }, 15000).catch(() => {
+      throw new Error("reader did not become ready");
+    });
+    let parallel: { originals: string[]; translations: string[] } | undefined;
+    if (process.env.TSUMUGI_SHELL_VERIFY_PARALLEL === "1") {
+      const beforeCount = await pageView.webContents.executeJavaScript(
+        "document.querySelectorAll('.tsumugi-parallel').length",
+      );
+      if (beforeCount !== 0) {
+        throw new Error("parallel translations were already visible");
+      }
+      pageView.webContents.sendInputEvent({ type: "keyDown", keyCode: "P", modifiers: ["alt"] });
+      pageView.webContents.sendInputEvent({ type: "keyUp", keyCode: "P", modifiers: ["alt"] });
+      parallel = await waitFor(async () => {
+        const snapshot = await pageView?.webContents.executeJavaScript(`({
+          originals: [document.body?.innerText ?? ""],
+          translations: [...document.querySelectorAll(".tsumugi-parallel")].map((node) => node.textContent ?? ""),
+        })`);
+        return snapshot?.translations?.length ? snapshot : undefined;
+      }, 15000).catch(() => {
+        throw new Error("parallel translations did not appear");
+      });
+      if (!parallel?.originals.some((text) => text.includes(needle))) {
+        throw new Error("original paragraph disappeared");
+      }
+    }
     const popover = await waitFor(async () => {
       const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
       for (const frame of frames) {
@@ -328,7 +359,9 @@ async function runVerify(): Promise<void> {
         if (typeof text === "string" && text.trim()) return text;
       }
       return undefined;
-    }, 15000);
+    }, 15000).catch(() => {
+      throw new Error("selection popover did not appear");
+    });
     let saveButtons = 0;
     for (const frame of pageView.webContents.mainFrame.framesInSubtree) {
       const count = await frame
@@ -361,6 +394,14 @@ async function runVerify(): Promise<void> {
         url: currentPageUrl(),
         popover,
         saveButtons,
+        ...(parallel
+          ? {
+              parallel: {
+                translationCount: parallel.translations.length,
+                sample: parallel.translations[0] ?? "",
+              },
+            }
+          : {}),
         ...(adProbe ? { adProbe } : {}),
       }),
     );

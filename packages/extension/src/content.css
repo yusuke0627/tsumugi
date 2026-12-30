@@ -30,3 +30,9 @@
   color: rgba(244, 241, 234, 0.72);
   font-size: 11px;
 }
+
+.tsumugi-parallel {
+  margin: 0.15em 0 1em;
+  color: #5c564c;
+  font: 0.92em/1.55 "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+}
