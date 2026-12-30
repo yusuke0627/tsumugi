@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canvas overlay reading fixture</title>
+    <style>
+      .page {
+        position: relative;
+        width: 800px;
+        height: 240px;
+      }
+      #page { display: block; }
+      #cover {
+        position: absolute;
+        inset: 0;
+        background: transparent;
+      }
+    </style>
+  </head>
+  <body>
+    <p>Canvas article below.</p>
+    <div class="page">
+      <canvas id="page" width="800" height="240"></canvas>
+      <div id="cover"></div>
+    </div>
+    <script>
+      const canvas = document.getElementById("page");
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#f6f3ec";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#222";
+      ctx.font = "20px serif";
+      ctx.fillText("Reading is the process of taking in the sense of letters.", 24, 48);
+      ctx.fillText("Comprehension is the ability to understand what the text means.", 24, 88);
+    </script>
+  </body>
+</html>

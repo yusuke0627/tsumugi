@@ -91,6 +91,7 @@ Chrome 拡張 + ローカルサーバーで、ゼロフリクション読書の�
 - about:blank iframe 内の HTML 記事でも、語句を選ぶと小さな訳が出る
 - `view-source:` で開いた文書でも、語句を選ぶと小さな訳が出る
 - canvas に描いた語句を指すと小さな訳が出る
+- Google ドキュメントの `/edit` と `/preview` でも、本文の語句を指すと小さな訳が出る
 - シェルのセッションで、既知の広告・計測リクエストを止める
 - 独自 Chromium フォークは、この先の作業
 - `core` と SQLite の意味はそのまま使う
@@ -133,7 +134,7 @@ npm run setup:local
 npm run dev:shell
 ```
 
-アドレスバーに URL か HTML / PDF ファイルのパスを入れます。翻訳は内蔵辞書です。保存ボタンは出ません。既知の広告リクエストはシェルが止めます。PDF は文字を取り出して読みます。iframe、blob iframe、srcdoc iframe、about:blank iframe の記事でも、選択した語句だけ小さく訳します。`view-source:` で開いた文書でも同じです。canvas に描いた語句は、その位置を指すと小さく訳します。
+アドレスバーに URL か HTML / PDF ファイルのパスを入れます。翻訳は内蔵辞書です。保存ボタンは出ません。既知の広告リクエストはシェルが止めます。PDF は文字を取り出して読みます。iframe、blob iframe、srcdoc iframe、about:blank iframe の記事でも、選択した語句だけ小さく訳します。`view-source:` で開いた文書でも同じです。canvas に描いた語句は、その位置を指すと小さく訳します。Google ドキュメントの編集画面とプレビューでも同じです。
 
 環境変数:
 
