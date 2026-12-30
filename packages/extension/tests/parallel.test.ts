@@ -4,6 +4,7 @@ import {
   skipParallelReading,
   skipParallelReference,
   skipParallelCategory,
+  skipParallelInfobox,
 } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
@@ -57,5 +58,20 @@ describe("parallel reading", () => {
     };
     expect(skipParallelCategory(categoryItem)).toBe(true);
     expect(skipParallelCategory(articleParagraph)).toBe(false);
+  });
+
+  it("skips blocks inside a Wikipedia infobox", () => {
+    const infoboxItem = {
+      closest(selector: string) {
+        return selector.includes(".infobox") ? {} : null;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+    };
+    expect(skipParallelInfobox(infoboxItem)).toBe(true);
+    expect(skipParallelInfobox(articleParagraph)).toBe(false);
   });
 });
