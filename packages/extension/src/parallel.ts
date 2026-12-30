@@ -37,3 +37,14 @@ export function skipParallelInfobox(node: { closest(selector: string): unknown }
 export function skipParallelSpoken(node: { closest(selector: string): unknown }): boolean {
   return Boolean(node.closest(PARALLEL_SPOKEN_SELECTOR));
 }
+
+export function skipParallelHidden(node: {
+  closest(selector: string): unknown;
+  checkVisibility?(options?: { checkOpacity?: boolean; checkVisibilityCSS?: boolean }): boolean;
+}): boolean {
+  if (node.closest("[hidden], [aria-hidden='true']")) return true;
+  if (typeof node.checkVisibility === "function") {
+    return !node.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true });
+  }
+  return false;
+}
