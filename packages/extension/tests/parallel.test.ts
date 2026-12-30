@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shouldTranslateBlockText, skipParallelReading } from "../src/parallel.ts";
+import { shouldTranslateBlockText, skipParallelReading, skipParallelReference } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
   it("keeps ordinary HTML article URLs in scope", () => {
@@ -22,5 +22,20 @@ describe("parallel reading", () => {
     expect(shouldTranslateBlockText("Comprehension is the ability to understand.")).toBe(true);
     expect(shouldTranslateBlockText(" ")).toBe(false);
     expect(shouldTranslateBlockText("A")).toBe(false);
+  });
+
+  it("skips blocks inside a Wikipedia reference list", () => {
+    const referenceItem = {
+      closest(selector: string) {
+        return selector.includes("ol.references") ? {} : null;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+    };
+    expect(skipParallelReference(referenceItem)).toBe(true);
+    expect(skipParallelReference(articleParagraph)).toBe(false);
   });
 });
