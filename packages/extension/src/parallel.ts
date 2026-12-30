@@ -1,5 +1,6 @@
 export const PARALLEL_CLASS = "tsumugi-parallel";
 export const PARALLEL_BLOCK_SELECTOR = "p, li, blockquote, h1, h2, h3";
+export const PARALLEL_REFERENCE_SELECTOR = ".reflist, .mw-references-wrap, ol.references";
 
 export type ParallelMode = "off" | "showing";
 
@@ -16,4 +17,8 @@ export function skipParallelReading(url: string): boolean {
 export function shouldTranslateBlockText(text: string): boolean {
   const trimmed = text.trim();
   return trimmed.length >= 2 && trimmed.length <= 4000;
+}
+
+export function skipParallelReference(node: { closest(selector: string): unknown }): boolean {
+  return Boolean(node.closest(PARALLEL_REFERENCE_SELECTOR));
 }
