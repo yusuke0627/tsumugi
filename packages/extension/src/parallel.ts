@@ -3,6 +3,7 @@ export const PARALLEL_BLOCK_SELECTOR = "p, li, blockquote, h1, h2, h3";
 export const PARALLEL_REFERENCE_SELECTOR = ".reflist, .mw-references-wrap, ol.references";
 export const PARALLEL_CATEGORY_SELECTOR = "#catlinks";
 export const PARALLEL_INFOBOX_SELECTOR = ".infobox";
+export const PARALLEL_SPOKEN_SELECTOR = ".spoken-wikipedia";
 
 export type ParallelMode = "off" | "showing";
 
@@ -31,4 +32,8 @@ export function skipParallelCategory(node: { closest(selector: string): unknown 
 
 export function skipParallelInfobox(node: { closest(selector: string): unknown }): boolean {
   return Boolean(node.closest(PARALLEL_INFOBOX_SELECTOR));
+}
+
+export function skipParallelSpoken(node: { closest(selector: string): unknown }): boolean {
+  return Boolean(node.closest(PARALLEL_SPOKEN_SELECTOR));
 }
