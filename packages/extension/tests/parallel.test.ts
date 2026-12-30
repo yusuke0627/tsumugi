@@ -6,6 +6,7 @@ import {
   skipParallelCategory,
   skipParallelInfobox,
   skipParallelSpoken,
+  skipParallelHidden,
 } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
@@ -89,5 +90,35 @@ describe("parallel reading", () => {
     };
     expect(skipParallelSpoken(spokenItem)).toBe(true);
     expect(skipParallelSpoken(articleParagraph)).toBe(false);
+  });
+
+  it("skips blocks the reader cannot see", () => {
+    const hiddenItem = {
+      closest(selector: string) {
+        return selector.includes("[hidden]") ? {} : null;
+      },
+      checkVisibility() {
+        return false;
+      },
+    };
+    const collapsedItem = {
+      closest() {
+        return null;
+      },
+      checkVisibility() {
+        return false;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+      checkVisibility() {
+        return true;
+      },
+    };
+    expect(skipParallelHidden(hiddenItem)).toBe(true);
+    expect(skipParallelHidden(collapsedItem)).toBe(true);
+    expect(skipParallelHidden(articleParagraph)).toBe(false);
   });
 });
