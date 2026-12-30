@@ -9,6 +9,7 @@ import {
   scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
+import { matchesAltLetter } from "./shortcut.js";
 import { locateLookup } from "./lookup.js";
 import type { LanguageCode, SubtleHint } from "@tsumugi/core";
 import {
@@ -186,7 +187,7 @@ function bindInteractions(): void {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") hidePopover();
-    if (event.altKey && event.key.toLowerCase() === "p") {
+    if (matchesAltLetter(event, "p")) {
       event.preventDefault();
       void toggleParallelReading();
     }

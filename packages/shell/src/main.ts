@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pingHealth, resolveConfig, startServer, type StartedServer } from "@tsumugi/server";
+import { matchesAltLetter } from "../../extension/src/shortcut.js";
 import { shouldBlockRequest } from "./adblock.js";
 import { isAllowedNavigation, isReadableFrameUrl, resolveAddress } from "./navigate.js";
 import {
@@ -100,13 +101,13 @@ function createWindow(): void {
     if (!isMainFrame) void injectReader();
   });
   page.on("before-input-event", (event, input) => {
-    if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "t") {
+    if (input.type === "keyDown" && matchesAltLetter(input, "t")) {
       event.preventDefault();
       for (const frame of page.mainFrame.framesInSubtree) {
         frame.send("tsumugi-page-message", { type: "translate-selection" });
       }
     }
-    if (input.type === "keyDown" && input.alt && input.key.toLowerCase() === "p") {
+    if (input.type === "keyDown" && matchesAltLetter(input, "p")) {
       event.preventDefault();
       for (const frame of page.mainFrame.framesInSubtree) {
         frame.send("tsumugi-page-message", { type: "toggle-parallel-reading" });
