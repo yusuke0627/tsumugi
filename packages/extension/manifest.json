@@ -29,6 +29,13 @@
         "mac": "Alt+T"
       },
       "description": "選択範囲を控えめに翻訳する"
+    },
+    "toggle-parallel-reading": {
+      "suggested_key": {
+        "default": "Alt+P",
+        "mac": "Alt+P"
+      },
+      "description": "原文の下に訳を並べる"
     }
   }
 }

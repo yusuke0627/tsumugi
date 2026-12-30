@@ -17,6 +17,7 @@
     "../extension/src/dictionary.ts",
     "../extension/src/review.ts",
     "../extension/src/prompt.ts",
-    "../extension/src/protocol.ts"
+    "../extension/src/protocol.ts",
+    "../extension/src/shortcut.ts"
   ]
 }

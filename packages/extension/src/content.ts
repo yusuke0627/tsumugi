@@ -9,6 +9,7 @@ import {
   scoreReadableText,
   surroundingContext,
 } from "@tsumugi/core";
+import { matchesAltLetter } from "./shortcut.js";
 import { locateLookup } from "./lookup.js";
 import type { LanguageCode, SubtleHint } from "@tsumugi/core";
 import {
@@ -17,6 +18,13 @@ import {
   popoverViewForResult,
   type PopoverView,
 } from "./popover.js";
+import {
+  PARALLEL_BLOCK_SELECTOR,
+  PARALLEL_CLASS,
+  shouldTranslateBlockText,
+  skipParallelReading,
+  type ParallelMode,
+} from "./parallel.js";
 import type { RuntimeRequest, TranslateResponse, TranslatorStatusResponse } from "./protocol.js";
 
 const HINT_CLASS = "tsumugi-hint";
@@ -28,6 +36,9 @@ let pageText = "";
 let pageLanguage: LanguageCode | undefined;
 let readableRoot: HTMLElement | null = null;
 let lookupSeq = 0;
+let parallelMode: ParallelMode = "off";
+let parallelSeq = 0;
+let lastParallelToggleAt = 0;
 
 void boot();
 
@@ -36,9 +47,9 @@ async function boot(): Promise<void> {
   readableRoot = pickReadableRoot();
   pageText = collectReadableText(readableRoot);
   pageLanguage = pageLanguageOf(pageText, document.documentElement.lang);
+  bindInteractions();
   await persistArticle();
   await applyHints();
-  bindInteractions();
   window.addEventListener("pagehide", () => {
     void persistArticle();
   });
@@ -114,7 +125,7 @@ function paintHints(hints: SubtleHint[]): void {
   while (walker.nextNode()) {
     const node = walker.currentNode as Text;
     if (!node.nodeValue || !node.parentElement) continue;
-    if (node.parentElement.closest(`#${POPOVER_ID}, script, style, textarea, input, ${CHROME_SELECTOR}`)) continue;
+    if (node.parentElement.closest(`#${POPOVER_ID}, .${PARALLEL_CLASS}, script, style, textarea, input, ${CHROME_SELECTOR}`)) continue;
     if (node.parentElement.closest(`.${HINT_CLASS}`)) continue;
     nodes.push(node);
   }
@@ -176,6 +187,10 @@ function bindInteractions(): void {
 
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") hidePopover();
+    if (matchesAltLetter(event, "p")) {
+      event.preventDefault();
+      void toggleParallelReading();
+    }
   });
 
   document.addEventListener("mousedown", (event) => {
@@ -189,6 +204,9 @@ function bindInteractions(): void {
     if (message.type === "translate-selection") {
       const selected = window.getSelection()?.toString().trim() ?? "";
       if (selected) void translateAndShow(selected);
+    }
+    if (message.type === "toggle-parallel-reading") {
+      void toggleParallelReading();
     }
   });
 }
@@ -300,6 +318,77 @@ async function send<T>(message: RuntimeRequest): Promise<T | undefined> {
   } catch {
     return undefined;
   }
+}
+
+async function toggleParallelReading(): Promise<void> {
+  const now = Date.now();
+  if (now - lastParallelToggleAt < 250) return;
+  lastParallelToggleAt = now;
+  if (skipParallelReading(location.href)) return;
+  if (parallelMode === "showing") {
+    hideParallelReading();
+    return;
+  }
+  await showParallelReading();
+}
+
+async function showParallelReading(): Promise<void> {
+  const seq = ++parallelSeq;
+  parallelMode = "showing";
+  const blocks = collectParallelBlocks();
+  for (const block of blocks) {
+    if (seq !== parallelSeq || parallelMode !== "showing") return;
+    const text = blockSourceText(block);
+    if (!shouldTranslateBlockText(text)) continue;
+    const translated = await translateBlock(text);
+    if (seq !== parallelSeq || parallelMode !== "showing") return;
+    insertParallelTranslation(block, translated);
+  }
+}
+
+function hideParallelReading(): void {
+  parallelSeq += 1;
+  parallelMode = "off";
+  document.querySelectorAll(`.${PARALLEL_CLASS}`).forEach((node) => node.remove());
+}
+
+function collectParallelBlocks(): HTMLElement[] {
+  const root = readableRoot ?? document.body;
+  const blocks: HTMLElement[] = [];
+  root.querySelectorAll(PARALLEL_BLOCK_SELECTOR).forEach((node) => {
+    if (!(node instanceof HTMLElement)) return;
+    if (node.closest(`#${POPOVER_ID}, .${PARALLEL_CLASS}, ${CHROME_SELECTOR}`)) return;
+    if (node.querySelector(PARALLEL_BLOCK_SELECTOR)) return;
+    blocks.push(node);
+  });
+  return blocks;
+}
+
+function blockSourceText(block: HTMLElement): string {
+  const clone = block.cloneNode(true);
+  if (!(clone instanceof HTMLElement)) return (block.innerText ?? "").trim();
+  clone.querySelectorAll(`.${PARALLEL_CLASS}`).forEach((node) => node.remove());
+  return (clone.innerText || clone.textContent || "").trim();
+}
+
+async function translateBlock(text: string): Promise<string> {
+  const sourceLang = resolveSourceLanguage(text, text, pageLanguage);
+  const translated = await send<TranslateResponse>({
+    type: "translate",
+    payload: { text, sourceLang },
+  });
+  if (!translated || translated.failed || !translated.text) {
+    return "翻訳できませんでした";
+  }
+  return translated.text;
+}
+
+function insertParallelTranslation(block: HTMLElement, text: string): void {
+  if (block.nextElementSibling?.classList.contains(PARALLEL_CLASS)) return;
+  const line = document.createElement("p");
+  line.className = PARALLEL_CLASS;
+  line.textContent = text;
+  block.insertAdjacentElement("afterend", line);
 }
 
 function nearbyText(anchor?: HTMLElement): string {
