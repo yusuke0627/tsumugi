@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { shouldTranslateBlockText, skipParallelReading, skipParallelReference } from "../src/parallel.ts";
+import {
+  shouldTranslateBlockText,
+  skipParallelReading,
+  skipParallelReference,
+  skipParallelCategory,
+} from "../src/parallel.ts";
 
 describe("parallel reading", () => {
   it("keeps ordinary HTML article URLs in scope", () => {
@@ -37,5 +42,20 @@ describe("parallel reading", () => {
     };
     expect(skipParallelReference(referenceItem)).toBe(true);
     expect(skipParallelReference(articleParagraph)).toBe(false);
+  });
+
+  it("skips blocks inside a Wikipedia category list", () => {
+    const categoryItem = {
+      closest(selector: string) {
+        return selector.includes("#catlinks") ? {} : null;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+    };
+    expect(skipParallelCategory(categoryItem)).toBe(true);
+    expect(skipParallelCategory(articleParagraph)).toBe(false);
   });
 });
