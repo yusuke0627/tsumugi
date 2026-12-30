@@ -7,6 +7,7 @@ import {
   skipParallelInfobox,
   skipParallelSpoken,
   skipParallelHidden,
+  skipParallelTag,
 } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
@@ -120,5 +121,26 @@ describe("parallel reading", () => {
     expect(skipParallelHidden(hiddenItem)).toBe(true);
     expect(skipParallelHidden(collapsedItem)).toBe(true);
     expect(skipParallelHidden(articleParagraph)).toBe(false);
+  });
+
+  it("skips blocks that are tag links", () => {
+    const tagItem = {
+      closest() {
+        return null;
+      },
+      querySelector(selector: string) {
+        return selector.includes("rel~='tag'") ? {} : null;
+      },
+    };
+    const articleItem = {
+      closest() {
+        return null;
+      },
+      querySelector() {
+        return null;
+      },
+    };
+    expect(skipParallelTag(tagItem)).toBe(true);
+    expect(skipParallelTag(articleItem)).toBe(false);
   });
 });
