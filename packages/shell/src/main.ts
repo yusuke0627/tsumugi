@@ -113,6 +113,12 @@ function createWindow(): void {
         frame.send("tsumugi-page-message", { type: "toggle-parallel-reading" });
       }
     }
+    if (input.type === "keyDown" && matchesAltLetter(input, "b")) {
+      event.preventDefault();
+      for (const frame of page.mainFrame.framesInSubtree) {
+        frame.send("tsumugi-page-message", { type: "toggle-beside-reading" });
+      }
+    }
   });
 
   void chromeView.webContents.loadFile(path.join(root, "chrome.html"));

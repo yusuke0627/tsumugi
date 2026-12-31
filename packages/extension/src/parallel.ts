@@ -1,4 +1,6 @@
 export const PARALLEL_CLASS = "tsumugi-parallel";
+export const PARALLEL_BESIDE_HOST_CLASS = "tsumugi-beside-host";
+export const PARALLEL_BESIDE_ORIGINAL_CLASS = "tsumugi-beside-original";
 export const PARALLEL_BLOCK_SELECTOR = "p, li, blockquote, h1, h2, h3";
 export const PARALLEL_REFERENCE_SELECTOR = ".reflist, .mw-references-wrap, ol.references";
 export const PARALLEL_CATEGORY_SELECTOR = "#catlinks";
@@ -8,7 +10,7 @@ export const PARALLEL_TAG_SELECTOR = "a[rel~='tag']";
 export const PARALLEL_BUTTON_SELECTOR = "button";
 export const PARALLEL_NOTE_SELECTOR = "[role='note']";
 
-export type ParallelMode = "off" | "showing";
+export type ParallelMode = "off" | "below" | "beside";
 
 export function skipParallelReading(url: string): boolean {
   try {

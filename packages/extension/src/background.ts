@@ -31,7 +31,13 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest & { target?: strin
 });
 
 chrome.commands.onCommand.addListener(async (command) => {
-  if (command !== "translate-selection" && command !== "toggle-parallel-reading") return;
+  if (
+    command !== "translate-selection" &&
+    command !== "toggle-parallel-reading" &&
+    command !== "toggle-beside-reading"
+  ) {
+    return;
+  }
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
   try {
