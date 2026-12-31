@@ -36,3 +36,21 @@
   color: #5c564c;
   font: 0.92em/1.55 "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
 }
+
+.tsumugi-beside-host {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75em 1.25em;
+  align-items: flex-start;
+}
+
+.tsumugi-beside-original,
+.tsumugi-beside-host > .tsumugi-beside {
+  display: block;
+  flex: 1 1 16em;
+  min-width: 0;
+}
+
+.tsumugi-beside-host > .tsumugi-beside {
+  margin: 0;
+}

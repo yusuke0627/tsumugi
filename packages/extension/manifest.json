@@ -39,6 +39,13 @@
         "mac": "Alt+P"
       },
       "description": "原文の下に訳を並べる"
+    },
+    "toggle-beside-reading": {
+      "suggested_key": {
+        "default": "Alt+B",
+        "mac": "Alt+B"
+      },
+      "description": "原文の横に訳を並べる"
     }
   }
 }

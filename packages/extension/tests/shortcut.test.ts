@@ -16,6 +16,10 @@ describe("matchesAltLetter", () => {
     expect(matchesAltLetter({ alt: true, key: "†", code: "KeyT" }, "t")).toBe(true);
   });
 
+  it("accepts Mac Option+B when the key is not b", () => {
+    expect(matchesAltLetter({ alt: true, key: "∫", code: "KeyB" }, "b")).toBe(true);
+  });
+
   it("rejects the same keys without Alt", () => {
     expect(matchesAltLetter({ alt: false, key: "p", code: "KeyP" }, "p")).toBe(false);
     expect(matchesAltLetter({ key: "π", code: "KeyP" }, "p")).toBe(false);

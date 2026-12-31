@@ -19,6 +19,8 @@ import {
   type PopoverView,
 } from "./popover.js";
 import {
+  PARALLEL_BESIDE_HOST_CLASS,
+  PARALLEL_BESIDE_ORIGINAL_CLASS,
   PARALLEL_BLOCK_SELECTOR,
   PARALLEL_CLASS,
   shouldTranslateBlockText,
@@ -186,7 +188,11 @@ function bindInteractions(): void {
     if (event.key === "Escape") hidePopover();
     if (matchesAltLetter(event, "p")) {
       event.preventDefault();
-      void toggleParallelReading();
+      void toggleParallelReading("below");
+    }
+    if (matchesAltLetter(event, "b")) {
+      event.preventDefault();
+      void toggleParallelReading("beside");
     }
   });
 
@@ -203,7 +209,10 @@ function bindInteractions(): void {
       if (selected) void translateAndShow(selected);
     }
     if (message.type === "toggle-parallel-reading") {
-      void toggleParallelReading();
+      void toggleParallelReading("below");
+    }
+    if (message.type === "toggle-beside-reading") {
+      void toggleParallelReading("beside");
     }
   });
 }
@@ -317,36 +326,50 @@ async function send<T>(message: RuntimeRequest): Promise<T | undefined> {
   }
 }
 
-async function toggleParallelReading(): Promise<void> {
+async function toggleParallelReading(layout: "below" | "beside"): Promise<void> {
   const now = Date.now();
   if (now - lastParallelToggleAt < 250) return;
   lastParallelToggleAt = now;
   if (skipParallelReading(location.href)) return;
-  if (parallelMode === "showing") {
+  if (parallelMode === layout) {
     hideParallelReading();
     return;
   }
-  await showParallelReading();
+  hideParallelReading();
+  await showParallelReading(layout);
 }
 
-async function showParallelReading(): Promise<void> {
+async function showParallelReading(layout: "below" | "beside"): Promise<void> {
   const seq = ++parallelSeq;
-  parallelMode = "showing";
+  parallelMode = layout;
   const blocks = collectParallelBlocks();
   for (const block of blocks) {
-    if (seq !== parallelSeq || parallelMode !== "showing") return;
+    if (seq !== parallelSeq || parallelMode !== layout) return;
     const text = blockSourceText(block);
     if (!shouldTranslateBlockText(text)) continue;
     const translated = await translateBlock(text);
-    if (seq !== parallelSeq || parallelMode !== "showing") return;
-    insertParallelTranslation(block, translated);
+    if (seq !== parallelSeq || parallelMode !== layout) return;
+    if (layout === "beside") insertBesideTranslation(block, translated);
+    else insertParallelTranslation(block, translated);
   }
 }
 
 function hideParallelReading(): void {
   parallelSeq += 1;
   parallelMode = "off";
+  document.querySelectorAll(`.${PARALLEL_BESIDE_HOST_CLASS}`).forEach((node) => {
+    if (node instanceof HTMLElement) restoreBesideHost(node);
+  });
   document.querySelectorAll(`.${PARALLEL_CLASS}`).forEach((node) => node.remove());
+}
+
+function restoreBesideHost(block: HTMLElement): void {
+  const original = block.querySelector(`:scope > .${PARALLEL_BESIDE_ORIGINAL_CLASS}`);
+  if (original) {
+    while (original.firstChild) block.insertBefore(original.firstChild, original);
+    original.remove();
+  }
+  block.classList.remove(PARALLEL_BESIDE_HOST_CLASS);
 }
 
 function collectParallelBlocks(): HTMLElement[] {
@@ -374,6 +397,18 @@ function blockSourceText(block: HTMLElement): string {
   if (!(clone instanceof HTMLElement)) return (block.innerText ?? "").trim();
   clone.querySelectorAll(`.${PARALLEL_CLASS}`).forEach((node) => node.remove());
   return (clone.innerText || clone.textContent || "").trim();
+}
+
+function insertBesideTranslation(block: HTMLElement, text: string): void {
+  if (block.classList.contains(PARALLEL_BESIDE_HOST_CLASS)) return;
+  const original = document.createElement("span");
+  original.className = PARALLEL_BESIDE_ORIGINAL_CLASS;
+  while (block.firstChild) original.append(block.firstChild);
+  const line = document.createElement("span");
+  line.className = `${PARALLEL_CLASS} tsumugi-beside`;
+  line.textContent = text;
+  block.classList.add(PARALLEL_BESIDE_HOST_CLASS);
+  block.append(original, line);
 }
 
 async function translateBlock(text: string): Promise<string> {
