@@ -8,3 +8,15 @@ export {
   unavailableTranslateService,
   type TranslateService,
 } from "./gcp-translate.js";
+export {
+  phoneTranslateEnabled,
+  resolvePhoneTranslateConfig,
+  type PhoneTranslateConfig,
+} from "./phone-config.js";
+export { createPhoneTranslateServer } from "./phone-http.js";
+export {
+  phoneTranslateOrigin,
+  startPhoneTranslateServer,
+  startPhoneTranslateServerIfEnabled,
+  type StartedPhoneTranslateServer,
+} from "./phone-listen.js";
