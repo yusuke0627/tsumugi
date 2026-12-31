@@ -54,3 +54,22 @@
 .tsumugi-beside-host > .tsumugi-beside {
   margin: 0;
 }
+
+#tsumugi-touch {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2147483645;
+  display: flex;
+  gap: 8px;
+}
+
+#tsumugi-touch button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(28, 28, 28, 0.88);
+  color: #f4f1ea;
+  font: 15px/1 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+}

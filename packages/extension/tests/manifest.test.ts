@@ -24,4 +24,13 @@ describe("extension manifest", () => {
       expect(script.match_origin_as_fallback).toBe(true);
     }
   });
+
+  it("keeps the PC loopback permission and asks for a phone origin only when saved", () => {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      host_permissions?: string[];
+      optional_host_permissions?: string[];
+    };
+    expect(manifest.host_permissions).toEqual(["http://127.0.0.1:17321/*"]);
+    expect(manifest.optional_host_permissions).toEqual(["http://*/*", "https://*/*"]);
+  });
 });
