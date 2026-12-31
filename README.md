@@ -50,6 +50,7 @@ tsumugi/
 - ページ本文を受け取り、再登場ヒントを返す
 - 教材用 JSON を `/v1/export` で出力（lemma 単位のカード、出現回数、初出文脈、記事本文から整えた例文）
 - 同じ教材パックを `/export` で人が読める HTML として表示
+- ADC があるときは `POST /v1/translate` で Cloud Translation を呼ぶ。資格情報はサーバーだけが持つ
 
 既定の待ち受けは `http://127.0.0.1:17321`、DB は `~/.tsumugi/tsumugi.sqlite` です。
 
@@ -59,7 +60,7 @@ tsumugi/
 - 選択、ヒント語へのホバー、`Alt+T` で翻訳。iframe 内の本文でも同じ
 - `Alt+P` で、通常の HTML 記事、iframe 内の本文、シェルの PDF 本文の原文を残したまま各段落の下に訳を並べる。記事らしい領域があるときはその中だけ。もう一度 `Alt+P` で消す
 - `Alt+B` で、同じ範囲の原文を残したまま訳を原文の横に並べる。もう一度 `Alt+B` で消す
-- Chrome 138+ の `Translator` API を優先し、使えない環境では内蔵のローカル辞書へフォールバック
+- ローカルサーバーが GCP 翻訳を使えるときは Cloud Translation を優先し、使えないときは Chrome 138+ の `Translator` API、さらに内蔵のローカル辞書へフォールバック
 - 英語、中国語、韓国語、フランス語、ドイツ語、スペイン語は日本語へ、日本語は英語へ翻訳。言語は選択範囲と前後の文脈、ページ全体から判定
 - 内蔵辞書は英日 / 日英のみ。ほかの言語でオンデバイス翻訳が使えないときは「翻訳できませんでした」と表示
 - 英語学習のヒントと語彙記録は、英語と日本語のページで行う
@@ -136,7 +137,7 @@ npm run setup:local
 npm run dev:shell
 ```
 
-アドレスバーに URL か HTML / PDF ファイルのパスを入れます。翻訳は内蔵辞書です。保存ボタンは出ません。既知の広告リクエストはシェルが止めます。PDF は文字を取り出して読みます。iframe、blob iframe、srcdoc iframe、about:blank iframe の記事でも、選択した語句だけ小さく訳します。`view-source:` で開いた文書でも同じです。canvas に描いた語句は、その位置を指すと小さく訳します。Google ドキュメントの編集画面とプレビューでも同じです。通常の HTML 記事と PDF 本文では、`Alt+P` で原文を残したまま各段落の下に訳を並べます。`Alt+B` では同じ範囲の訳を原文の横に並べます。記事らしい領域があるときは、その中だけです。
+アドレスバーに URL か HTML / PDF ファイルのパスを入れます。翻訳は、ローカルサーバーの GCP が使えるときはそれを使い、だめなら内蔵辞書です。保存ボタンは出ません。既知の広告リクエストはシェルが止めます。PDF は文字を取り出して読みます。iframe、blob iframe、srcdoc iframe、about:blank iframe の記事でも、選択した語句だけ小さく訳します。`view-source:` で開いた文書でも同じです。canvas に描いた語句は、その位置を指すと小さく訳します。Google ドキュメントの編集画面とプレビューでも同じです。通常の HTML 記事と PDF 本文では、`Alt+P` で原文を残したまま各段落の下に訳を並べます。`Alt+B` では同じ範囲の訳を原文の横に並べます。記事らしい領域があるときは、その中だけです。
 
 環境変数:
 
@@ -145,6 +146,8 @@ npm run dev:shell
 | `TSUMUGI_HOST` | `127.0.0.1` | ループバック以外は拒否します |
 | `TSUMUGI_PORT` | `17321` | HTTP ポート |
 | `TSUMUGI_DB_PATH` | `~/.tsumugi/tsumugi.sqlite` | SQLite ファイル |
+| `TSUMUGI_GCP_PROJECT` | ADC の quota project | Cloud Translation のプロジェクト ID |
+| `TSUMUGI_GCP_TRANSLATE` | （未設定なら有効） | `0` にすると GCP 翻訳を使わず、これまでの翻訳へ落ちます |
 
 ## 確認方法
 
@@ -161,4 +164,4 @@ curl -s http://127.0.0.1:17321/v1/export
 
 ブラウザで `http://127.0.0.1:17321/export` を開くと、同じ教材パックをカードとして読めます。各カードに lemma、訳、例文、lookup 回数が出ます。
 
-ブラウザでは、同じ語句を別記事でもう一度選択せずに再会できること、ページ全体が色分けされないこと、保存ボタンが出ないことを確認してください。ポップアップの翻訳エンジンが「オンデバイス」なら Chrome の Translator API、「内蔵辞書」ならフォールバックです。
+ブラウザでは、同じ語句を別記事でもう一度選択せずに再会できること、ページ全体が色分けされないこと、保存ボタンが出ないことを確認してください。ポップアップの翻訳エンジンが「Google Cloud」ならローカルサーバー経由の Cloud Translation、「オンデバイス」なら Chrome の Translator API、「内蔵辞書」ならフォールバックです。GCP の確認用ページは `file:///Users/arakaki/dev/tsumugi/packages/shell/fixtures/gcp-translate.html` です。`catastrophic` を選ぶと `壊滅的な` が出て、`ストロップ` にはなりません。

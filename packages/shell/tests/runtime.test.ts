@@ -2,6 +2,7 @@ import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { unavailableTranslateService } from "../../server/src/gcp-translate.js";
 import { startServer, type StartedServer } from "../../server/src/listen.js";
 import { handleShellMessage } from "../src/runtime.js";
 
@@ -24,11 +25,14 @@ describe("handleShellMessage", () => {
     process.env.TSUMUGI_HOST = "127.0.0.1";
     process.env.TSUMUGI_PORT = "17329";
     process.env.TSUMUGI_DB_PATH = path.join(dir, "shell.sqlite");
-    const started = await startServer({
-      host: "127.0.0.1",
-      port: 17329,
-      dbPath: process.env.TSUMUGI_DB_PATH,
-    });
+    const started = await startServer(
+      {
+        host: "127.0.0.1",
+        port: 17329,
+        dbPath: process.env.TSUMUGI_DB_PATH,
+      },
+      unavailableTranslateService(),
+    );
     servers.push(started);
 
     const translated = (await handleShellMessage({
@@ -56,5 +60,43 @@ describe("handleShellMessage", () => {
       translations: Array<{ sourceText: string }>;
     };
     expect(recent.translations[0]?.sourceText).toBe("comprehension");
+  });
+
+  it("uses the loopback GCP translator when the local server can reach it", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "tsumugi-shell-gcp-"));
+    process.env.TSUMUGI_HOST = "127.0.0.1";
+    process.env.TSUMUGI_PORT = "17330";
+    process.env.TSUMUGI_DB_PATH = path.join(dir, "shell-gcp.sqlite");
+    const started = await startServer(
+      {
+        host: "127.0.0.1",
+        port: 17330,
+        dbPath: process.env.TSUMUGI_DB_PATH,
+      },
+      {
+        async status() {
+          return { available: true, backend: "gcp-translate" };
+        },
+        async translate(request) {
+          return {
+            text: request.text === "catastrophic" ? "壊滅的な" : `訳:${request.text}`,
+            sourceLang: request.sourceLang,
+            targetLang: request.targetLang,
+            backend: "gcp-translate",
+            model: "general/translation-llm",
+          };
+        },
+      },
+    );
+    servers.push(started);
+
+    const translated = (await handleShellMessage({
+      type: "translate",
+      payload: { text: "catastrophic", sourceLang: "en" },
+    })) as { text?: string; backend?: string; failed?: boolean };
+    expect(translated.failed).toBeUndefined();
+    expect(translated.backend).toBe("gcp-translate");
+    expect(translated.text).toBe("壊滅的な");
+    expect(translated.text).not.toBe("ストロップ");
   });
 });

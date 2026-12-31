@@ -14,13 +14,22 @@ import {
 } from "@tsumugi/core";
 import type { TsumugiStore } from "./db.js";
 import { renderStudyPackHtml } from "./export-html.js";
+import {
+  GcpTranslateError,
+  createDefaultTranslateService,
+  parseTranslateRequest,
+  type TranslateService,
+} from "./gcp-translate.js";
 
 const MAX_BODY_BYTES = 1_000_000;
 
-export function createTsumugiServer(store: TsumugiStore): http.Server {
+export function createTsumugiServer(
+  store: TsumugiStore,
+  translator: TranslateService = createDefaultTranslateService(),
+): http.Server {
   return http.createServer(async (req, res) => {
     try {
-      await handleRequest(store, req, res);
+      await handleRequest(store, translator, req, res);
     } catch (error) {
       const message = error instanceof Error ? error.message : "internal error";
       sendJson(res, 500, { error: message });
@@ -30,6 +39,7 @@ export function createTsumugiServer(store: TsumugiStore): http.Server {
 
 async function handleRequest(
   store: TsumugiStore,
+  translator: TranslateService,
   req: http.IncomingMessage,
   res: http.ServerResponse,
 ): Promise<void> {
@@ -44,6 +54,27 @@ async function handleRequest(
 
   if (req.method === "GET" && url.pathname === "/health") {
     sendJson(res, 200, { ok: true, service: "tsumugi" });
+    return;
+  }
+
+  if (req.method === "GET" && url.pathname === "/v1/translate-status") {
+    sendJson(res, 200, await translator.status());
+    return;
+  }
+
+  if (req.method === "POST" && url.pathname === "/v1/translate") {
+    try {
+      const body = await readJson(req);
+      const request = parseTranslateRequest(body);
+      sendJson(res, 200, await translator.translate(request));
+    } catch (error) {
+      if (error instanceof GcpTranslateError) {
+        sendJson(res, error.status, { error: error.message });
+        return;
+      }
+      sendJson(res, 503, { error: "gcp unavailable" });
+      return;
+    }
     return;
   }
 

@@ -20,9 +20,11 @@ async function refresh(): Promise<void> {
   const translator = await send<TranslatorStatusResponse>({ type: "translator-status" });
   if (translatorEl) {
     translatorEl.textContent =
-      translator?.backend === "chrome-translator"
-        ? "翻訳: オンデバイス"
-        : "翻訳: 内蔵辞書（フォールバック）";
+      translator?.backend === "gcp-translate"
+        ? "翻訳: Google Cloud"
+        : translator?.backend === "chrome-translator"
+          ? "翻訳: オンデバイス"
+          : "翻訳: 内蔵辞書（フォールバック）";
   }
 
   const recent = await send<RecentTranslationsResponse>({ type: "recent-translations" });

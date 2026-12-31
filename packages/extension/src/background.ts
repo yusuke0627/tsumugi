@@ -72,7 +72,8 @@ async function handleMessage(message: RuntimeRequest): Promise<unknown> {
       };
       try {
         const initial = await translateWithFallback(request);
-        const result = await reviewTranslation(initial, request);
+        const result =
+          initial.backend === "gcp-translate" ? initial : await reviewTranslation(initial, request);
         await chrome.storage.local.set({ lastTranslatorBackend: result.backend });
         return result;
       } catch (error) {
@@ -96,6 +97,9 @@ async function translateWithFallback(request: {
   contextBefore?: string;
   contextAfter?: string;
 }): Promise<TranslateResult> {
+  const gcp = await translateWithGcp(request);
+  if (gcp) return gcp;
+
   const chromeBackend = new ChromeTranslatorBackend();
   if (await chromeBackend.available(request)) {
     try {
@@ -139,6 +143,10 @@ async function probeTranslatorStatus(payload?: {
         ...(payload?.contextAfter !== undefined ? { contextAfter: payload.contextAfter } : {}),
       }
     : undefined;
+  const gcpStatus = await readGcpTranslateStatus();
+  if (gcpStatus) {
+    return { backend: "gcp-translate", ready: true, availability: "available" };
+  }
   const localAvailability = await readChromeTranslatorAvailability(request);
   if (localAvailability !== "unavailable") {
     return { backend: "chrome-translator", ready: true, availability: localAvailability };
@@ -163,6 +171,43 @@ async function probeTranslatorStatus(payload?: {
     return { backend: "local-dictionary", ready: true, availability: "unavailable" };
   }
   return { backend: "local-dictionary", ready: false, availability: "unavailable" };
+}
+
+async function translateWithGcp(request: {
+  text: string;
+  sourceLang?: LanguageCode;
+  contextBefore?: string;
+  contextAfter?: string;
+}): Promise<TranslateResult | undefined> {
+  try {
+    const pair = languagePair(request);
+    const result = (await serverJson("/v1/translate", {
+      text: request.text,
+      sourceLang: pair.sourceLang,
+      targetLang: pair.targetLang,
+    })) as Partial<TranslateResult>;
+    if (result.backend !== "gcp-translate" || !result.text) return undefined;
+    return {
+      text: result.text,
+      sourceLang: result.sourceLang ?? pair.sourceLang,
+      targetLang: result.targetLang ?? pair.targetLang,
+      backend: "gcp-translate",
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+async function readGcpTranslateStatus(): Promise<boolean> {
+  try {
+    const status = (await serverJson("/v1/translate-status")) as {
+      available?: boolean;
+      backend?: string;
+    };
+    return status.available === true && status.backend === "gcp-translate";
+  } catch {
+    return false;
+  }
 }
 
 async function sendOffscreen<T>(message: {
