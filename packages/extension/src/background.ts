@@ -34,7 +34,11 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (command !== "translate-selection" && command !== "toggle-parallel-reading") return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
-  await chrome.tabs.sendMessage(tab.id, { type: command });
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: command });
+  } catch {
+    return;
+  }
 });
 
 async function handleMessage(message: RuntimeRequest): Promise<unknown> {
