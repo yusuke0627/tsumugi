@@ -9,6 +9,7 @@ import {
   skipParallelHidden,
   skipParallelTag,
   skipParallelButton,
+  skipParallelNote,
 } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
@@ -158,5 +159,20 @@ describe("parallel reading", () => {
     };
     expect(skipParallelButton(buttonItem)).toBe(true);
     expect(skipParallelButton(articleParagraph)).toBe(false);
+  });
+
+  it("skips blocks inside a note role", () => {
+    const noteItem = {
+      closest(selector: string) {
+        return selector.includes("[role='note']") ? {} : null;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+    };
+    expect(skipParallelNote(noteItem)).toBe(true);
+    expect(skipParallelNote(articleParagraph)).toBe(false);
   });
 });

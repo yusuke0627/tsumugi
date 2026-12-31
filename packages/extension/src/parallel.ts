@@ -6,6 +6,7 @@ export const PARALLEL_INFOBOX_SELECTOR = ".infobox";
 export const PARALLEL_SPOKEN_SELECTOR = ".spoken-wikipedia";
 export const PARALLEL_TAG_SELECTOR = "a[rel~='tag']";
 export const PARALLEL_BUTTON_SELECTOR = "button";
+export const PARALLEL_NOTE_SELECTOR = "[role='note']";
 
 export type ParallelMode = "off" | "showing";
 
@@ -60,4 +61,8 @@ export function skipParallelTag(node: {
 
 export function skipParallelButton(node: { closest(selector: string): unknown }): boolean {
   return Boolean(node.closest(PARALLEL_BUTTON_SELECTOR));
+}
+
+export function skipParallelNote(node: { closest(selector: string): unknown }): boolean {
+  return Boolean(node.closest(PARALLEL_NOTE_SELECTOR));
 }
