@@ -8,6 +8,7 @@ import {
   skipParallelSpoken,
   skipParallelHidden,
   skipParallelTag,
+  skipParallelButton,
 } from "../src/parallel.ts";
 
 describe("parallel reading", () => {
@@ -142,5 +143,20 @@ describe("parallel reading", () => {
     };
     expect(skipParallelTag(tagItem)).toBe(true);
     expect(skipParallelTag(articleItem)).toBe(false);
+  });
+
+  it("skips blocks inside a button", () => {
+    const buttonItem = {
+      closest(selector: string) {
+        return selector.includes("button") ? {} : null;
+      },
+    };
+    const articleParagraph = {
+      closest() {
+        return null;
+      },
+    };
+    expect(skipParallelButton(buttonItem)).toBe(true);
+    expect(skipParallelButton(articleParagraph)).toBe(false);
   });
 });
