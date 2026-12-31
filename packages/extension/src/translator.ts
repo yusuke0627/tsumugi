@@ -29,7 +29,7 @@ export interface TranslateResult {
   text: string;
   sourceLang: LanguageCode;
   targetLang: LanguageCode;
-  backend: "chrome-translator" | "local-dictionary";
+  backend: "gcp-translate" | "chrome-translator" | "local-dictionary";
 }
 
 export class TranslationUnavailableError extends Error {

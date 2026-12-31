@@ -3,7 +3,7 @@ import type { LanguageCode } from "@tsumugi/core";
 export const SERVER_ORIGIN = "http://127.0.0.1:17321";
 export const NATIVE_HOST_NAME = "dev.tsumugi.server";
 
-export type TranslateBackendName = "chrome-translator" | "local-dictionary";
+export type TranslateBackendName = "gcp-translate" | "chrome-translator" | "local-dictionary";
 
 export type ChromeTranslatorAvailability =
   | "unavailable"

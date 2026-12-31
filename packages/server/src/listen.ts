@@ -2,6 +2,7 @@ import type http from "node:http";
 import { resolveConfig, type ServerConfig } from "./config.js";
 import { TsumugiStore } from "./db.js";
 import { createTsumugiServer } from "./http.js";
+import type { TranslateService } from "./gcp-translate.js";
 
 export function serverOrigin(config: Pick<ServerConfig, "host" | "port">): string {
   return `http://${config.host}:${config.port}`;
@@ -29,14 +30,17 @@ export interface StartedServer {
   store?: TsumugiStore;
 }
 
-export async function startServer(config: ServerConfig = resolveConfig()): Promise<StartedServer> {
+export async function startServer(
+  config: ServerConfig = resolveConfig(),
+  translator?: TranslateService,
+): Promise<StartedServer> {
   const origin = serverOrigin(config);
   if (await pingHealth(origin)) {
     return { alreadyRunning: true, origin };
   }
 
   const store = new TsumugiStore(config.dbPath);
-  const server = createTsumugiServer(store);
+  const server = translator ? createTsumugiServer(store, translator) : createTsumugiServer(store);
 
   try {
     await listen(server, config.host, config.port);

@@ -11,6 +11,7 @@
     "start": "node --disable-warning=ExperimentalWarning dist/main.js"
   },
   "dependencies": {
-    "@tsumugi/core": "0.1.0"
+    "@tsumugi/core": "0.1.0",
+    "google-auth-library": "^11.4.1"
   }
 }

@@ -355,18 +355,21 @@ async function runVerify(): Promise<void> {
         throw new Error("original paragraph disappeared");
       }
     }
+    const framesForSelect = pageView.webContents.mainFrame.framesInSubtree;
+    for (const frame of framesForSelect) {
+      await frame.executeJavaScript(selectWordScript(needle), true).catch(() => false);
+      await frame.executeJavaScript(clickCanvasWordScript(needle), true).catch(() => false);
+    }
     const popover = await waitFor(async () => {
       const frames = pageView?.webContents.mainFrame.framesInSubtree ?? [];
       for (const frame of frames) {
-        await frame.executeJavaScript(selectWordScript(needle), true).catch(() => false);
-        await frame.executeJavaScript(clickCanvasWordScript(needle), true).catch(() => false);
         const text = await frame
           .executeJavaScript("document.getElementById('tsumugi-popover')?.innerText ?? ''")
           .catch(() => "");
         if (typeof text === "string" && text.trim()) return text;
       }
       return undefined;
-    }, 15000).catch(() => {
+    }, 20000).catch(() => {
       throw new Error("selection popover did not appear");
     });
     let saveButtons = 0;

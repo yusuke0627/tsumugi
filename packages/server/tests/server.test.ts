@@ -6,6 +6,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { resolveConfig } from "../src/config.ts";
 import { TsumugiStore } from "../src/db.ts";
 import { createTsumugiServer } from "../src/http.ts";
+import {
+  unavailableTranslateService,
+  type TranslateService,
+} from "../src/gcp-translate.ts";
 import { pingHealth, startServer } from "../src/listen.ts";
 
 const servers: http.Server[] = [];
@@ -23,10 +27,12 @@ afterEach(async () => {
   for (const store of stores.splice(0)) store.close();
 });
 
-async function startTestServer(): Promise<{ baseUrl: string; store: TsumugiStore }> {
+async function startTestServer(
+  translator: TranslateService = unavailableTranslateService(),
+): Promise<{ baseUrl: string; store: TsumugiStore }> {
   const store = new TsumugiStore(":memory:");
   stores.push(store);
-  const server = createTsumugiServer(store);
+  const server = createTsumugiServer(store, translator);
   servers.push(server);
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -545,15 +551,66 @@ For educators and researchers, reading is a multifaceted cognitive process that 
     expect(hints.body.reappearances).toEqual([]);
   });
 
+  it("translates through the injected GCP service and hides credentials", async () => {
+    const { baseUrl } = await startTestServer({
+      async status() {
+        return { available: true, backend: "gcp-translate" };
+      },
+      async translate(request) {
+        return {
+          text: request.text === "catastrophic" ? "壊滅的な" : `訳:${request.text}`,
+          sourceLang: request.sourceLang,
+          targetLang: request.targetLang,
+          backend: "gcp-translate",
+          model: "general/translation-llm",
+        };
+      },
+    });
+
+    const status = await json(baseUrl, "/v1/translate-status");
+    expect(status.status).toBe(200);
+    expect(status.body).toEqual({ available: true, backend: "gcp-translate" });
+
+    const translated = await json(baseUrl, "/v1/translate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "catastrophic", sourceLang: "en", targetLang: "ja" }),
+    });
+    expect(translated.status).toBe(200);
+    expect(translated.body.text).toBe("壊滅的な");
+    expect(translated.body.backend).toBe("gcp-translate");
+    expect(JSON.stringify(translated.body)).not.toMatch(/token|refresh_token|client_secret/i);
+  });
+
+  it("returns 503 when GCP translation is unavailable", async () => {
+    const { baseUrl } = await startTestServer();
+    const status = await json(baseUrl, "/v1/translate-status");
+    expect(status.body).toEqual({ available: false, backend: null });
+
+    const translated = await json(baseUrl, "/v1/translate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text: "catastrophic" }),
+    });
+    expect(translated.status).toBe(503);
+    expect(translated.body.error).toBe("gcp unavailable");
+  });
+
   it("treats an already listening tsumugi server as healthy", async () => {
     const port = await unusedPort();
     const dbPath = path.join(os.tmpdir(), `tsumugi-listen-${port}.sqlite`);
-    const first = await startServer({ host: "127.0.0.1", port, dbPath });
+    const first = await startServer(
+      { host: "127.0.0.1", port, dbPath },
+      unavailableTranslateService(),
+    );
     expect(first.alreadyRunning).toBe(false);
     if (first.server) servers.push(first.server);
     if (first.store) stores.push(first.store);
 
-    const second = await startServer({ host: "127.0.0.1", port, dbPath });
+    const second = await startServer(
+      { host: "127.0.0.1", port, dbPath },
+      unavailableTranslateService(),
+    );
     expect(second.alreadyRunning).toBe(true);
     expect(await pingHealth(first.origin)).toBe(true);
   });

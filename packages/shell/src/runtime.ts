@@ -42,6 +42,8 @@ export async function handleShellMessage(message: RuntimeRequest, pageUrl?: stri
           : {}),
       };
       try {
+        const gcp = await translateWithGcp(translateRequest);
+        if (gcp) return gcp;
         const dictionary = new LocalDictionaryBackend();
         if (!(await dictionary.available(translateRequest))) {
           const pair = languagePair(translateRequest);
@@ -83,11 +85,51 @@ async function probeTranslatorStatus(payload?: {
         ...(payload?.contextAfter !== undefined ? { contextAfter: payload.contextAfter } : {}),
       }
     : undefined;
+  if (await readGcpTranslateStatus()) {
+    return { backend: "gcp-translate", ready: true, availability: "available" };
+  }
   const dictionary = new LocalDictionaryBackend();
   if (await dictionary.available(request)) {
     return { backend: "local-dictionary", ready: true, availability: "unavailable" };
   }
   return { backend: "local-dictionary", ready: false, availability: "unavailable" };
+}
+
+async function translateWithGcp(request: {
+  text: string;
+  sourceLang?: LanguageCode;
+  contextBefore?: string;
+  contextAfter?: string;
+}): Promise<TranslateResult | undefined> {
+  try {
+    const pair = languagePair(request);
+    const result = (await serverJson("/v1/translate", {
+      text: request.text,
+      sourceLang: pair.sourceLang,
+      targetLang: pair.targetLang,
+    })) as Partial<TranslateResult>;
+    if (result.backend !== "gcp-translate" || !result.text) return undefined;
+    return {
+      text: result.text,
+      sourceLang: result.sourceLang ?? pair.sourceLang,
+      targetLang: result.targetLang ?? pair.targetLang,
+      backend: "gcp-translate",
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+async function readGcpTranslateStatus(): Promise<boolean> {
+  try {
+    const status = (await serverJson("/v1/translate-status")) as {
+      available?: boolean;
+      backend?: string;
+    };
+    return status.available === true && status.backend === "gcp-translate";
+  } catch {
+    return false;
+  }
 }
 
 async function serverJson(path: string, body?: unknown): Promise<unknown> {
