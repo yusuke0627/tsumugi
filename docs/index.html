@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tsumugi プライバシーポリシー</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f7f4ee;
+      --fg: #2b2722;
+      --muted: #5c564c;
+      --line: #ddd6c8;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1a17;
+        --fg: #f3efe6;
+        --muted: #c4bbae;
+        --line: #3a342c;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.75;
+    }
+    main {
+      max-width: 42rem;
+      margin: 0 auto;
+      padding: 2.5rem 1.25rem 4rem;
+    }
+    h1 {
+      font-size: 1.6rem;
+      line-height: 1.35;
+      margin: 0 0 0.5rem;
+    }
+    h2 {
+      font-size: 1.15rem;
+      margin: 2rem 0 0.6rem;
+      padding-top: 0.4rem;
+      border-top: 1px solid var(--line);
+    }
+    p, li { margin: 0.6rem 0; }
+    .updated { color: var(--muted); margin-bottom: 1.5rem; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.92em;
+    }
+    ul { padding-left: 1.3rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>tsumugi プライバシーポリシー</h1>
+    <p class="updated">最終更新: 2027-01-02</p>
+    <p>このポリシーは、Microsoft Edge 向け拡張 tsumugi が扱う情報について説明します。tsumugi は、ページを読む体験を保ったまま、詰まった語句や段落を訳すための拡張です。開発者が運営する翻訳サーバーはありません。翻訳は、利用者が自分で用意する Mac 上のサーバーに依存します。</p>
+
+    <h2>拡張が読むもの</h2>
+    <p>拡張は、利用者が開いた <code>http</code> または <code>https</code> のページで動きます。ページの本文らしい領域の文字、選んだ語句、その前後の文、ページの住所と題名を、翻訳と学習の補助のために読みます。ページ全体を広告や分析の目的では読みません。</p>
+
+    <h2>翻訳のために送るもの</h2>
+    <p>利用者が語句を選ぶ、ヒントの語に触れる、または原文の下や横に訳を並べる操作をしたとき、拡張はその語句または段落の本文を翻訳先へ送ります。</p>
+    <ul>
+      <li>電話向けの住所とトークンをポップアップで保存している場合、送り先は利用者が設定したその住所です。送る内容は、訳す本文と、判定した言語です。ページの住所、題名、記事全文、滞在時間は、この電話向け待ち受けには送りません。電話向け待ち受けは、記事の保存も教材の書き出しもしません。</li>
+      <li>電話向けの設定が無い場合、送り先は同じ端末の <code>http://127.0.0.1:17321</code> です。この待ち受けは、その端末の外からは届きません。</li>
+    </ul>
+    <p>Mac のサーバーは、受け取った本文を Google Cloud Translation へ送り、訳を拡張へ返します。Google Cloud の資格情報は Mac のサーバーだけが持ちます。拡張のパッケージ、ポップアップ、開いているページには置きません。開発者のサーバーへ本文を送ることはありません。</p>
+    <p>翻訳先が使えないときは、端末の中の翻訳または内蔵辞書へ落ちることがあります。その場合、本文は翻訳のために端末の外へ出ません。</p>
+
+    <h2>パソコンで同じ端末のサーバーを使うとき</h2>
+    <p>電話向けの設定が無く、同じ端末の <code>127.0.0.1:17321</code> が動いているときは、記事らしいページの住所、題名、本文（最大 80,000 文字）、滞在時間をそのサーバーへ送ります。訳した語句、訳文、前後の文、ページの住所も送ります。これらは利用者の Mac の中のデータベースに残ります。開発者は、そのデータベースを受け取りません。</p>
+
+    <h2>拡張の中に残すもの</h2>
+    <p>電話向けの住所とトークンは、拡張の保存領域に置きます。開いているページには置きません。ポップアップのトークン欄は、保存したあと空にします。最後に使った翻訳の種類も、拡張の保存領域に残します。</p>
+    <p>トークンは、翻訳を頼むときに、設定した住所へ送ります。ページのスクリプトからは読めません。</p>
+
+    <h2>利用者ができること</h2>
+    <ul>
+      <li>ポップアップで、電話向けの住所とトークンを保存する、または消す</li>
+      <li>消したあとは、電話向けの住所へ本文を送らない</li>
+      <li>拡張を削除すると、拡張の保存領域の内容も消える</li>
+      <li>Mac のデータベースを消す場合は、利用者自身がそのファイルを削除する。開発者側にコピーは無い</li>
+    </ul>
+
+    <h2>第三者</h2>
+    <p>本文の翻訳のために、利用者の Mac サーバーが Google Cloud Translation を使うことがあります。その扱いは Google の定めに従います。開発者は、利用者の本文を売ったり、広告に使ったり、翻訳以外の目的で第三者へ渡したりしません。</p>
+
+    <h2>通信</h2>
+    <p>電話向けの住所は、利用者が <code>http</code> または <code>https</code> で指定します。同じ Wi-Fi の中で <code>http</code> を使う構成では、本文とトークンはその経路を平文で通ります。公開インターネットへ待ち受けを出さないでください。ルーターでポートを開けないでください。</p>
+
+    <h2>子ども</h2>
+    <p>この拡張は、子ども向けのサービスとして作っていません。</p>
+
+    <h2>変更</h2>
+    <p>扱いが変わったときは、このページを更新します。</p>
+
+    <h2>問い合わせ</h2>
+    <p>掲載のときに Partner Center へ入れる連絡先を使います。</p>
+  </main>
+</body>
+</html>
