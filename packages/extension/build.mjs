@@ -50,4 +50,5 @@ await Promise.all([
   cp(path.join(root, "src/popup.css"), path.join(dist, "popup.css")),
   cp(path.join(root, "src/content.css"), path.join(dist, "content.css")),
   cp(path.join(root, "src/offscreen.html"), path.join(dist, "offscreen.html")),
+  cp(path.join(root, "icons"), path.join(dist, "icons"), { recursive: true }),
 ]);
