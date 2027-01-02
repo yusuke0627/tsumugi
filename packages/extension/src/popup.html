@@ -10,8 +10,24 @@
       <h1>tsumugi</h1>
       <p id="status">接続を確認しています…</p>
       <p id="translator">翻訳エンジンを確認しています…</p>
-      <p id="parallel">Alt+P で原文の下に訳を並べます。Alt+B で原文の横に訳を並べます</p>
+      <p id="parallel">Alt+P で原文の下に訳を並べます。Alt+B で原文の横に訳を並べます。画面の「下」「横」でも切り替えられます</p>
     </header>
+    <section>
+      <h2>電話向け翻訳</h2>
+      <label>
+        住所
+        <input id="phone-origin" type="url" inputmode="url" placeholder="http://192.168.1.20:17322" autocomplete="off" />
+      </label>
+      <label>
+        トークン
+        <input id="phone-token" type="password" autocomplete="off" />
+      </label>
+      <div class="phone-actions">
+        <button id="phone-save" type="button">保存</button>
+        <button id="phone-clear" type="button">消す</button>
+      </div>
+      <p id="phone-status">未設定なら、この端末の 127.0.0.1 を使います</p>
+    </section>
     <section>
       <h2>直近の翻訳</h2>
       <ul id="logs"></ul>

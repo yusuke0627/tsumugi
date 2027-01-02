@@ -7,6 +7,12 @@ import {
   type TranslateBackendName,
 } from "./protocol.js";
 import {
+  PHONE_ORIGIN_KEY,
+  PHONE_TOKEN_KEY,
+  readPhoneSettings,
+  type PhoneTranslateSettings,
+} from "./phone-settings.js";
+import {
   ChromeTranslatorBackend,
   LocalDictionaryBackend,
   TranslationUnavailableError,
@@ -30,7 +36,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest & { target?: strin
   return true;
 });
 
-chrome.commands.onCommand.addListener(async (command) => {
+chrome.commands?.onCommand.addListener(async (command) => {
   if (
     command !== "translate-selection" &&
     command !== "toggle-parallel-reading" &&
@@ -50,7 +56,7 @@ chrome.commands.onCommand.addListener(async (command) => {
 async function handleMessage(message: RuntimeRequest): Promise<unknown> {
   switch (message.type) {
     case "health":
-      return serverJson("/health");
+      return { ok: await pingServer() };
     case "save-article":
       return serverJson("/v1/articles", message.payload);
     case "save-translation":
@@ -181,11 +187,20 @@ async function translateWithGcp(request: {
 }): Promise<TranslateResult | undefined> {
   try {
     const pair = languagePair(request);
-    const result = (await serverJson("/v1/translate", {
-      text: request.text,
-      sourceLang: pair.sourceLang,
-      targetLang: pair.targetLang,
-    })) as Partial<TranslateResult>;
+    const phone = await loadPhoneSettings();
+    const result = (
+      phone
+        ? await phoneJson(phone, "/v1/translate", {
+            text: request.text,
+            sourceLang: pair.sourceLang,
+            targetLang: pair.targetLang,
+          })
+        : await serverJson("/v1/translate", {
+            text: request.text,
+            sourceLang: pair.sourceLang,
+            targetLang: pair.targetLang,
+          })
+    ) as Partial<TranslateResult>;
     if (result.backend !== "gcp-translate" || !result.text) return undefined;
     return {
       text: result.text,
@@ -200,7 +215,10 @@ async function translateWithGcp(request: {
 
 async function readGcpTranslateStatus(): Promise<boolean> {
   try {
-    const status = (await serverJson("/v1/translate-status")) as {
+    const phone = await loadPhoneSettings();
+    const status = (
+      phone ? await phoneJson(phone, "/v1/translate-status") : await serverJson("/v1/translate-status")
+    ) as {
       available?: boolean;
       backend?: string;
     };
@@ -208,6 +226,38 @@ async function readGcpTranslateStatus(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+async function loadPhoneSettings(): Promise<PhoneTranslateSettings | undefined> {
+  try {
+    const stored = await chrome.storage.local.get([PHONE_ORIGIN_KEY, PHONE_TOKEN_KEY]);
+    return readPhoneSettings(stored);
+  } catch {
+    return undefined;
+  }
+}
+
+async function phoneJson(
+  settings: PhoneTranslateSettings,
+  path: string,
+  body?: unknown,
+): Promise<unknown> {
+  const init: RequestInit =
+    body === undefined
+      ? { method: "GET", headers: { authorization: `Bearer ${settings.token}` } }
+      : {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${settings.token}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify(body),
+        };
+  const response = await fetch(`${settings.origin}${path}`, init);
+  if (!response.ok) {
+    throw new Error(`phone translate ${response.status}`);
+  }
+  return response.json();
 }
 
 async function sendOffscreen<T>(message: {
@@ -226,6 +276,7 @@ async function sendOffscreen<T>(message: {
 }
 
 async function setupOffscreenDocument(): Promise<void> {
+  if (!chrome.offscreen) throw new Error("offscreen unavailable");
   if (await chrome.offscreen.hasDocument()) return;
 
   if (creatingOffscreen) {
@@ -276,6 +327,17 @@ async function ensureServer(): Promise<void> {
 }
 
 async function pingServer(): Promise<boolean> {
+  const phone = await loadPhoneSettings();
+  if (phone) {
+    try {
+      const response = await fetch(`${phone.origin}/health`);
+      if (!response.ok) return false;
+      const body = (await response.json()) as { ok?: boolean; service?: string };
+      return body.ok === true && body.service === "tsumugi-translate";
+    } catch {
+      return false;
+    }
+  }
   try {
     const response = await fetch(`${SERVER_ORIGIN}/health`);
     if (!response.ok) return false;
@@ -287,6 +349,7 @@ async function pingServer(): Promise<boolean> {
 }
 
 async function wakeServer(): Promise<boolean> {
+  if (!chrome.runtime.sendNativeMessage) return pingServer();
   try {
     const response = await chrome.runtime.sendNativeMessage(NATIVE_HOST_NAME, { type: "ensure-running" });
     if (response && typeof response === "object" && "ok" in response && response.ok) {

@@ -6,6 +6,7 @@
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA+YQRj8IdxK+iC8tjjMEtSn44Ba5xGjv8r1N6lha/N0D2N5Sm7gqJzmMZVWgMgqPeMXIi/3ERimkEklDv5zSLPI7FZjTqGK/UGPO4iCrIf0Sdas+I/gvcD/U9u0qUHm0ZrWwE8o1df7NeZfB6iMysDsBdNWRxMyQCW4hZkw1ECFiWeJtPqcBtZ4D9RN4zmDiusLjxnQ5h0Eagev5sAGqeDQZjdFPqQsBsZWgnaP37+30c8tqC5nXCXOdI3SOYgWNUNVPy5jseCZZB+T512tMZBv7sBAhdBoSsgxSvD53PsRzq0V5Cb76vDFKJoiYif/GTbIYX+ApHY0ClBVFniFYU3wIDAQAB",
   "permissions": ["storage", "offscreen", "nativeMessaging"],
   "host_permissions": ["http://127.0.0.1:17321/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js",
     "type": "module"

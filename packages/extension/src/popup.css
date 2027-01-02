@@ -58,3 +58,41 @@ li {
   color: #7a746b;
   font-size: 11px;
 }
+
+label {
+  display: block;
+  margin-top: 8px;
+  color: #6a645b;
+  font-size: 12px;
+}
+
+input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.phone-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+button {
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #24211c;
+  color: #f7f4ee;
+  font: inherit;
+}
+
+#phone-status {
+  margin: 8px 0 0;
+  color: #6a645b;
+}

@@ -58,6 +58,7 @@ async function boot(): Promise<void> {
   pageText = collectReadableText(readableRoot);
   pageLanguage = pageLanguageOf(pageText, document.documentElement.lang);
   bindInteractions();
+  mountTouchControls();
   await persistArticle();
   await applyHints();
   window.addEventListener("pagehide", () => {
@@ -164,14 +165,17 @@ function wrapHintsInTextNode(node: Text, hints: Map<string, SubtleHint>): void {
 }
 
 function bindInteractions(): void {
-  document.addEventListener("mouseup", () => {
+  const translateCurrentSelection = () => {
     window.setTimeout(() => {
       const selected = window.getSelection()?.toString().trim() ?? "";
       if (selected.length >= 2 && selected.length <= 80) {
         void translateAndShow(selected);
       }
     }, 10);
-  });
+  };
+
+  document.addEventListener("mouseup", translateCurrentSelection);
+  document.addEventListener("touchend", translateCurrentSelection);
 
   document.addEventListener("mouseover", (event) => {
     const target = event.target;
@@ -429,6 +433,27 @@ function insertParallelTranslation(block: HTMLElement, text: string): void {
   line.className = PARALLEL_CLASS;
   line.textContent = text;
   block.insertAdjacentElement("afterend", line);
+}
+
+function mountTouchControls(): void {
+  if (window !== window.top) return;
+  if (document.getElementById("tsumugi-touch")) return;
+  const bar = document.createElement("div");
+  bar.id = "tsumugi-touch";
+  bar.append(touchButton("下", "below"), touchButton("横", "beside"));
+  document.body.append(bar);
+}
+
+function touchButton(label: string, layout: "below" | "beside"): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    void toggleParallelReading(layout);
+  });
+  return button;
 }
 
 function nearbyText(anchor?: HTMLElement): string {
