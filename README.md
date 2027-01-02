@@ -45,14 +45,15 @@ tsumugi/
 
 ### server
 
-- bind 先はループバックのみ
+- 既定の bind 先はループバックのみ
 - 記事本文、翻訳ログ、語彙状態を SQLite に保存
 - ページ本文を受け取り、再登場ヒントを返す
 - 教材用 JSON を `/v1/export` で出力（lemma 単位のカード、出現回数、初出文脈、記事本文から整えた例文）
 - 同じ教材パックを `/export` で人が読める HTML として表示
 - ADC があるときは `POST /v1/translate` で Cloud Translation を呼ぶ。資格情報はサーバーだけが持つ
+- `TSUMUGI_PHONE_TRANSLATE=1` のときだけ、翻訳専用の待ち受けを足す。記事保存と教材 export は出さない。翻訳には共有トークンが要る
 
-既定の待ち受けは `http://127.0.0.1:17321`、DB は `~/.tsumugi/tsumugi.sqlite` です。
+既定の待ち受けは `http://127.0.0.1:17321`、DB は `~/.tsumugi/tsumugi.sqlite` です。電話向け翻訳の待ち受けは既定で起きません。
 
 ### extension
 
@@ -148,6 +149,11 @@ npm run dev:shell
 | `TSUMUGI_DB_PATH` | `~/.tsumugi/tsumugi.sqlite` | SQLite ファイル |
 | `TSUMUGI_GCP_PROJECT` | ADC の quota project | Cloud Translation のプロジェクト ID |
 | `TSUMUGI_GCP_TRANSLATE` | （未設定なら有効） | `0` にすると GCP 翻訳を使わず、これまでの翻訳へ落ちます |
+| `TSUMUGI_PHONE_TRANSLATE` | （未設定なら無効） | `1` にすると翻訳専用の待ち受けを足します |
+| `TSUMUGI_PHONE_HOST` | `0.0.0.0` | 電話向け翻訳の bind 先。公開インターネットへは出さないでください |
+| `TSUMUGI_PHONE_PORT` | `17322` | 電話向け翻訳の HTTP ポート |
+| `TSUMUGI_TRANSLATE_TOKEN` | （未設定ならファイル） | 電話向け翻訳の共有トークン。16 文字以上 |
+| `TSUMUGI_TRANSLATE_TOKEN_PATH` | `~/.tsumugi/phone-translate-token` | 共有トークンを置くファイル |
 
 ## 確認方法
 
@@ -163,5 +169,22 @@ curl -s http://127.0.0.1:17321/v1/export
 ```
 
 ブラウザで `http://127.0.0.1:17321/export` を開くと、同じ教材パックをカードとして読めます。各カードに lemma、訳、例文、lookup 回数が出ます。
+
+電話向け翻訳を同じ Mac で確かめる場合:
+
+```bash
+TSUMUGI_PHONE_TRANSLATE=1 TSUMUGI_PHONE_HOST=127.0.0.1 npm run dev:server
+```
+
+トークンは環境変数か `~/.tsumugi/phone-translate-token` にあります。値は表示せず、次だけ見ます。
+
+```bash
+curl -s http://127.0.0.1:17322/health
+curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:17322/v1/translate \
+  -H "content-type: application/json" \
+  -d '{"text":"catastrophic"}'
+```
+
+`/health` は `tsumugi-translate` を返し、トークン無しの翻訳は `401` です。正しい `Authorization: Bearer` を付けたときだけ訳が返ります。今の unpacked 拡張は iPhone では動きません。この待ち受けだけでは、章の原文の下に訳は出ません。
 
 ブラウザでは、同じ語句を別記事でもう一度選択せずに再会できること、ページ全体が色分けされないこと、保存ボタンが出ないことを確認してください。ポップアップの翻訳エンジンが「Google Cloud」ならローカルサーバー経由の Cloud Translation、「オンデバイス」なら Chrome の Translator API、「内蔵辞書」ならフォールバックです。GCP の確認用ページは `file:///Users/arakaki/dev/tsumugi/packages/shell/fixtures/gcp-translate.html` です。`catastrophic` を選ぶと `壊滅的な` が出て、`ストロップ` にはなりません。
