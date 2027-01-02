@@ -33,4 +33,24 @@ describe("extension manifest", () => {
     expect(manifest.host_permissions).toEqual(["http://127.0.0.1:17321/*"]);
     expect(manifest.optional_host_permissions).toEqual(["http://*/*", "https://*/*"]);
   });
+
+  it("keeps the unpacked key and declares PNG icons for the toolbar", () => {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as {
+      key?: string;
+      icons?: Record<string, string>;
+      action?: { default_icon?: Record<string, string> };
+    };
+    expect(manifest.key).toMatch(/^MIIBIjAN/);
+    expect(manifest.icons).toEqual({
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png",
+    });
+    expect(manifest.action?.default_icon).toEqual(manifest.icons);
+    for (const relative of Object.values(manifest.icons ?? {})) {
+      const bytes = readFileSync(path.resolve(path.dirname(manifestPath), relative));
+      expect(bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+    }
+  });
 });

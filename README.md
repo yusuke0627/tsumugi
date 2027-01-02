@@ -132,6 +132,14 @@ npm run setup:local
 
 2. Chrome で `chrome://extensions` を開き、デベロッパーモードをオンにします。
 3. 「パッケージ化されていない拡張機能を読み込む」で `packages/extension/dist` を選びます。`setup:local` のあとは拡張の再読み込みが必要です。
+
+Edge アドオンへ上げる zip は、公開せずに次で作れます。zip の根に `manifest.json` があり、提出用 manifest から `key` を外し、sourcemap は入れません。PC の unpacked 読み込み用 manifest には `key` が残ります。
+
+```bash
+npm run pack:edge
+```
+
+出力は `packages/extension/edge-package/tsumugi-edge.zip` です。ストア掲載用の 300×300 ロゴは `packages/extension/store/logo-300.png` です。iPhone の Edge は、この zip を横から入れられません。
 4. 英語の記事を開き、詰まった語句を選択します。翻訳が小さく出れば成功です。
 5. ツールバーの tsumugi アイコンから、サーバー接続、翻訳エンジン、直近の翻訳ログを確認できます。
 
