@@ -118,6 +118,8 @@ npm test
 
 PR と `main` では、GitHub Actions が同じ順で `npm ci`、`npm run build`、`npm run typecheck`、`npm test` を回します。Node.js は 22 系です。
 
+プライバシーポリシーの本文は `docs/index.html` です。GitHub Pages を `main` の `/docs` から出すと、公開 URL は `https://yusuke0627.github.io/tsumugi/` です。ページにトークン、資格情報、メールアドレス、Mac の住所は書いていません。
+
 ## 導入手順
 
 1. 一度だけローカル常駐を入れます。ログイン時にサーバーが起き、拡張が使われたときにも起動を試みます。
